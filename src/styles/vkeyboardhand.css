@@ -1,0 +1,217 @@
+/* ==========================================================================
+   Adapted from ayuday/vkeyboardhand (MIT License)
+   https://github.com/ayuday/vkeyboardhand
+   Styled for VocabLearnRoom dark cyber-navy & light modes + rainbow toggle
+   ========================================================================== */
+
+.vkh-stage {
+  position: relative;
+  width: 685px;
+  height: 312px;
+  margin: 0 auto;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Smooth fade-out near bottom edge so wrists crop cleanly */
+.vkh-stage::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 38px;
+  pointer-events: none;
+  z-index: 4;
+  background: linear-gradient(to bottom, transparent, var(--vkh-fade-bg, #121c2f));
+}
+
+.vkh-keyboard {
+  position: relative;
+  z-index: 1;
+  width: 685px;
+}
+
+.vkh-keyboard > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  direction: ltr;
+  background: none;
+  overflow: visible;
+}
+
+/* Base text visibility inside keyboard.svg */
+.vkh-keyboard > svg.standard-kb .st1 {
+  opacity: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, Arial, sans-serif;
+  font-size: 15px;
+}
+.vkh-keyboard > svg.standard-kb .st2 {
+  opacity: 1;
+}
+.vkh-keyboard > svg.standard-kb .b {
+  font-size: 25px;
+  font-weight: 700;
+}
+.vkh-keyboard > svg.standard-kb .b2 {
+  font-size: 23px;
+  font-weight: 700;
+}
+.vkh-keyboard > svg.standard-kb .s {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.vkh-keyboard > svg.standard-kb text {
+  user-select: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: fill 120ms ease;
+}
+.vkh-keyboard > svg.standard-kb text.st2 {
+  opacity: 1;
+}
+
+/* Clickable keycaps */
+.vkh-keyboard > svg.standard-kb path.vk-clickable {
+  cursor: pointer;
+  transition: fill 120ms ease, stroke 120ms ease, filter 120ms ease;
+}
+.vkh-keyboard > svg.standard-kb path.vk-clickable:hover {
+  filter: brightness(1.15);
+}
+
+/* ---------------- DARK THEME (Default VocabLearnRoom) ---------------- */
+.vkh-dark {
+  --vkh-fade-bg: #121c2f;
+}
+.vkh-dark .vkh-keyboard > svg.standard-kb .st0 {
+  fill: #1b263d;
+  stroke: #314262;
+  stroke-width: 1;
+}
+.vkh-dark .vkh-keyboard > svg.standard-kb .st2 {
+  fill: #dbeafe;
+}
+
+/* ---------------- LIGHT THEME ---------------- */
+.vkh-light {
+  --vkh-fade-bg: #ffffff;
+}
+.vkh-light .vkh-keyboard > svg.standard-kb .st0 {
+  fill: #f8fafc;
+  stroke: #cbd5e1;
+  stroke-width: 1;
+}
+.vkh-light .vkh-keyboard > svg.standard-kb .st2 {
+  fill: #334155;
+}
+
+/* ---------------- OPTIONAL RAINBOW FINGER ZONES (vkeyboardhand colorful) ---------------- */
+.vkh-rainbow.vkh-light .vkh-keyboard > svg.standard-kb path[data-finger='lp'] { fill: #fff0f6; stroke: #d6a0b9; }
+.vkh-rainbow.vkh-light .vkh-keyboard > svg.standard-kb path[data-finger='lr'] { fill: #f7efff; stroke: #c6a4df; }
+.vkh-rainbow.vkh-light .vkh-keyboard > svg.standard-kb path[data-finger='lm'] { fill: #eef4ff; stroke: #9fb4e3; }
+.vkh-rainbow.vkh-light .vkh-keyboard > svg.standard-kb path[data-finger='li'] { fill: #eaf9f8; stroke: #83bec2; }
+.vkh-rainbow.vkh-light .vkh-keyboard > svg.standard-kb path[data-finger='ri'] { fill: #eef9f1; stroke: #8ac29c; }
+.vkh-rainbow.vkh-light .vkh-keyboard > svg.standard-kb path[data-finger='rm'] { fill: #fffbe8; stroke: #c2bb76; }
+.vkh-rainbow.vkh-light .vkh-keyboard > svg.standard-kb path[data-finger='rr'] { fill: #fff4e8; stroke: #d9aa71; }
+.vkh-rainbow.vkh-light .vkh-keyboard > svg.standard-kb path[data-finger='rp'] { fill: #fff0ef; stroke: #d69a98; }
+.vkh-rainbow.vkh-light .vkh-keyboard > svg.standard-kb path[data-finger='th'] { fill: #f1f5f9; stroke: #94a3b8; }
+
+.vkh-rainbow.vkh-dark .vkh-keyboard > svg.standard-kb path[data-finger='lp'] { fill: rgba(244, 114, 182, 0.16); stroke: rgba(244, 114, 182, 0.45); }
+.vkh-rainbow.vkh-dark .vkh-keyboard > svg.standard-kb path[data-finger='lr'] { fill: rgba(192, 132, 252, 0.16); stroke: rgba(192, 132, 252, 0.45); }
+.vkh-rainbow.vkh-dark .vkh-keyboard > svg.standard-kb path[data-finger='lm'] { fill: rgba(96, 165, 250, 0.16); stroke: rgba(96, 165, 250, 0.45); }
+.vkh-rainbow.vkh-dark .vkh-keyboard > svg.standard-kb path[data-finger='li'] { fill: rgba(45, 212, 191, 0.16); stroke: rgba(45, 212, 191, 0.45); }
+.vkh-rainbow.vkh-dark .vkh-keyboard > svg.standard-kb path[data-finger='ri'] { fill: rgba(74, 222, 128, 0.16); stroke: rgba(74, 222, 128, 0.45); }
+.vkh-rainbow.vkh-dark .vkh-keyboard > svg.standard-kb path[data-finger='rm'] { fill: rgba(250, 204, 21, 0.15); stroke: rgba(250, 204, 21, 0.42); }
+.vkh-rainbow.vkh-dark .vkh-keyboard > svg.standard-kb path[data-finger='rr'] { fill: rgba(251, 146, 60, 0.16); stroke: rgba(251, 146, 60, 0.45); }
+.vkh-rainbow.vkh-dark .vkh-keyboard > svg.standard-kb path[data-finger='rp'] { fill: rgba(248, 113, 113, 0.16); stroke: rgba(248, 113, 113, 0.45); }
+.vkh-rainbow.vkh-dark .vkh-keyboard > svg.standard-kb path[data-finger='th'] { fill: rgba(148, 163, 184, 0.14); stroke: rgba(148, 163, 184, 0.4); }
+
+/* ---------------- ACTIVE TARGET KEY (Warm Orange Glow) ---------------- */
+.vkh-stage .vkh-keyboard > svg.standard-kb path.vkh-target,
+.vkh-stage .vkh-keyboard > svg.standard-kb path[data-finger].vkh-target {
+  fill: #f97316 !important;
+  stroke: #fdba74 !important;
+  stroke-width: 1.8 !important;
+  filter: drop-shadow(0 0 8px rgba(249, 115, 22, 0.65));
+}
+.vkh-stage .vkh-keyboard > svg.standard-kb text.vkh-target {
+  fill: #ffffff !important;
+  opacity: 1 !important;
+}
+
+/* ---------------- WRONG KEY FLASH (Crimson Red) ---------------- */
+.vkh-stage .vkh-keyboard > svg.standard-kb path.vkh-wrong,
+.vkh-stage .vkh-keyboard > svg.standard-kb path[data-finger].vkh-wrong {
+  fill: #e11d48 !important;
+  stroke: #fda4af !important;
+  stroke-width: 1.8 !important;
+}
+.vkh-stage .vkh-keyboard > svg.standard-kb text.vkh-wrong {
+  fill: #ffffff !important;
+}
+
+/* ---------------- CORRECT PRESS FLASH (Pink/Cyan Pulse) ---------------- */
+.vkh-stage .vkh-keyboard > svg.standard-kb path.vkh-hit,
+.vkh-stage .vkh-keyboard > svg.standard-kb path[data-finger].vkh-hit {
+  fill: #ec4899 !important;
+  stroke: #f9a8d4 !important;
+}
+.vkh-stage .vkh-keyboard > svg.standard-kb text.vkh-hit {
+  fill: #ffffff !important;
+}
+
+/* ---------------- ILLUSTRATED HAND OVERLAY LAYER (exact vkeyboardhand geometry!) ---------------- */
+.vkh-hand-layer {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  height: 363px;
+  top: -10px;
+  left: 0;
+  opacity: 0.88;
+  transform: translate(55px) scale(1.55);
+}
+
+.vkh-hand-layer > svg {
+  display: block;
+  height: 100%;
+  width: auto;
+}
+
+/* Dark-mode hand styling: crisp translucent outline + neon magenta/pink active finger */
+.vkh-dark .vkh-hand-layer svg .st1 {
+  fill: #94a3b8 !important;
+  opacity: 0.22 !important;
+}
+.vkh-dark .vkh-hand-layer svg .st2 {
+  stroke: #8da4c9 !important;
+  stroke-width: 1.8 !important;
+  opacity: 0.82 !important;
+}
+.vkh-dark .vkh-hand-layer svg .st4 {
+  fill: #94a3b8 !important;
+  opacity: 0.45 !important;
+}
+.vkh-dark .vkh-hand-layer svg .st5 {
+  stroke: #f43f8e !important;
+  stroke-width: 3.2 !important;
+  filter: drop-shadow(0 0 5px rgba(244, 63, 142, 0.85));
+}
+
+/* Light-mode hand styling: clean realistic soft gray hand + vivid blue active finger */
+.vkh-light .vkh-hand-layer svg .st1 {
+  fill: #cbd5e1 !important;
+  opacity: 0.34 !important;
+}
+.vkh-light .vkh-hand-layer svg .st2 {
+  stroke: #64748b !important;
+  stroke-width: 1.8 !important;
+}
+.vkh-light .vkh-hand-layer svg .st5 {
+  stroke: #2563eb !important;
+  stroke-width: 3.2 !important;
+  filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.45));
+}

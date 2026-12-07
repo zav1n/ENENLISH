@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Local Cloudflare Wrangler / D1 state (contains local progress & user API keys)
+.wrangler/
+
+# Environment & local secrets
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+
+# Logs & OS junk
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor / IDE
+.vscode/
+.idea/

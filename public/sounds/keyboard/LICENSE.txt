@@ -1,0 +1,2 @@
+Mechanical keyboard switch audio recordings sourced from tplai/kbsim (https://github.com/tplai/kbsim)
+Licensed under the MIT License - Copyright (c) Thomas Lai

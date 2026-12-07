@@ -1,0 +1,482 @@
+/**
+ * Strictly level-aligned sentence overrides for all 6 built-in courses:
+ * - 初级 (beginner): 2–5 words per sentence
+ * - 中级 (intermediate): 4–8 words per sentence
+ * - 高级 (advanced): long sentences, minimum 8 words (9–15 words)
+ *
+ * Preserves every built-in sentence ID so existing user progress in D1 is untouched.
+ */
+export const LEVEL_SENTENCE_OVERRIDES: Record<string, [string, string, string?]> = {
+  // =========================================================================
+  // 课程 1：日常生活零基础口语短句 996 句（初级 · 严格 2–5 词）
+  // =========================================================================
+
+  // lesson-996-1 一、晨起洗漱
+  's-996-1-7': ['Rinse your mouth.', '漱一下口。', 'rinse 意为“冲洗、漱口”'],
+  's-bulk-lesson-996-1-1': ['Wake up now!', '快起床吧！', 'wake up 醒来，get up 起床下地'],
+  's-bulk-lesson-996-1-2': ['Open the curtains.', '拉开窗帘。', 'curtain 常以复数 curtains 表示一副窗帘'],
+  's-bulk-lesson-996-1-3': ['Make your bed.', '整理床铺。', "make one's bed 铺床叠被"],
+  's-bulk-lesson-996-1-5': ['The floor feels cold.', '地板踩着有点凉。', '感官动词 feel + 形容词'],
+  's-bulk-lesson-996-1-6': ['Squeeze some toothpaste.', '挤一点牙膏。', 'squeeze 挤压'],
+  's-bulk-lesson-996-1-7': ['Use warm water.', '用温水洗。', 'warm water 温水'],
+  's-bulk-lesson-996-1-8': ['Pat your face dry.', '轻轻拍干脸。', 'pat dry 轻轻拍干'],
+  's-bulk-lesson-996-1-9': ['Hang the wet towel.', '挂好湿毛巾。', 'hang 悬挂'],
+  's-bulk-lesson-996-1-10': ['Apply some moisturizer.', '涂一点保湿霜。', 'apply 涂抹护肤品'],
+  's-bulk-lesson-996-1-11': ['Comb your hair neatly.', '把头发梳整齐。', 'comb one’s hair 梳头'],
+  's-bulk-lesson-996-1-12': ['Wipe the steamy mirror.', '擦掉镜子上的雾。', 'wipe 擦拭'],
+  's-bulk-lesson-996-1-13': ['Turn off the light.', '把灯关掉。', 'turn off 关闭电器或灯'],
+  's-bulk-lesson-996-1-14': ['Splash some cold water.', '泼点冷水清醒一下。', 'splash 泼洒'],
+  's-bulk-lesson-996-1-15': ['Turn off the faucet.', '关掉水龙头。', 'faucet 水龙头（美式）'],
+  's-bulk-lesson-996-1-16': ['Change your pajamas now.', '现在换下睡衣吧。', 'pajamas 睡衣'],
+  's-bulk-lesson-996-1-17': ['Check the weather first.', '先看下天气预报。', 'check the weather 查天气'],
+  's-bulk-lesson-996-1-18': ['Grab a light jacket.', '拿件薄外套。', 'grab 随手拿取'],
+  's-bulk-lesson-996-1-19': ['I need to shave.', '我得刮一下胡子。', 'shave 刮胡子'],
+  's-bulk-lesson-996-1-21': ['Did you sleep well?', '你睡得好吗？', '日常早间高频问候'],
+  's-bulk-lesson-996-1-22': ['I hit snooze twice.', '我按了两次贪睡键。', 'hit snooze 按闹钟贪睡键'],
+  's-bulk-lesson-996-1-23': ['Stretch your arms.', '伸伸胳膊放松下。', 'stretch 伸展'],
+  's-bulk-lesson-996-1-24': ['Drink some warm water.', '先喝点温水。', '常用祈使短句'],
+  's-bulk-lesson-996-1-25': ['Ready to go downstairs?', '准备好下楼了吗？', '省略 Are you 的地道口语'],
+
+  // lesson-996-2 二、早餐时光
+  's-996-2-2': ['Toast and coffee, please.', '请来点吐司和咖啡。', '地道简短点餐句式'],
+  's-bulk-lesson-996-2-1': ['Breakfast is almost ready.', '早饭快做好了。', 'almost ready 快好了'],
+  's-bulk-lesson-996-2-2': ['How about scrambled eggs?', '来份炒鸡蛋怎么样？', 'scrambled eggs 炒蛋'],
+  's-bulk-lesson-996-2-3': ['I love sunny-side eggs.', '我喜欢单面煎蛋。', 'sunny-side eggs 太阳蛋'],
+  's-bulk-lesson-996-2-4': ['Want some hot coffee?', '想来点热咖啡吗？', '口语中常省略 Do you'],
+  's-bulk-lesson-996-2-5': ['Pour some orange juice.', '倒一点橙汁吧。', 'pour 倒（液体）'],
+  's-bulk-lesson-996-2-6': ['The bread is crispy.', '这面包很酥脆。', 'crispy 酥脆的'],
+  's-bulk-lesson-996-2-7': ['Spread some peanut butter.', '抹一点花生酱。', 'spread 涂抹果酱/黄油'],
+  's-bulk-lesson-996-2-8': ['Careful, it is hot!', '小心，很烫！', '提醒小心烫嘴'],
+  's-bulk-lesson-996-2-9': ['Heat up the milk.', '把牛奶热一下。', 'heat up 加热'],
+  's-bulk-lesson-996-2-10': ['Add a little honey.', '加一点蜂蜜。', 'a little + 不可数名词'],
+  's-bulk-lesson-996-2-11': ['Grab two clean bowls.', '拿两个干净碗。', 'bowl 碗'],
+  's-bulk-lesson-996-2-12': ['Eat while it’s warm.', '趁热吃吧。', 'while 趁着……的时候'],
+  's-bulk-lesson-996-2-13': ['I eat fresh oatmeal.', '我吃新鲜燕麦粥。', 'oatmeal 燕麦粥'],
+  's-bulk-lesson-996-2-14': ['We need more milk.', '我们该买牛奶了。', '高频居家短句'],
+  's-bulk-lesson-996-2-15': ['Refrigerate the butter please.', '请把黄油放进冰箱。', 'refrigerate 冷藏'],
+  's-bulk-lesson-996-2-16': ['Wipe the counter clean.', '把灶台擦干净。', 'wipe ... clean 擦干净'],
+  's-bulk-lesson-996-2-17': ['Rinse your coffee cup.', '冲一下你的咖啡杯。', 'rinse 简单冲洗'],
+  's-bulk-lesson-996-2-18': ['Take a banana along.', '带根香蕉路上吃。', 'take ... along 随身带上'],
+  's-bulk-lesson-996-2-19': ['I am completely full.', '我吃得很饱了。', 'completely full 完全吃饱'],
+  's-bulk-lesson-996-2-20': ['Clear the table together.', '一起收拾餐桌吧。', 'clear the table 收拾桌子'],
+
+  // lesson-996-3 三、通勤出门
+  's-996-3-1': ['Lock the front door.', '把前门锁好。', 'lock the door 锁门'],
+  's-996-3-2': ['Bring an umbrella today.', '今天带把伞吧。', 'umbrella 雨伞'],
+  's-996-3-4': ['Watch your step.', '小心脚下。', '高频安全提醒短句'],
+  's-bulk-lesson-996-3-1': ['Grab your keys.', '拿好你的钥匙。', '出门前高频提醒'],
+  's-bulk-lesson-996-3-2': ['Bring your phone charger.', '带上手机充电器。', 'charger 充电器'],
+  's-bulk-lesson-996-3-3': ['It might rain later.', '一会儿可能会下雨。', 'might 表示可能'],
+  's-bulk-lesson-996-3-4': ['Let us leave early.', '咱们早点出发吧。', 'leave early 提早出门'],
+  's-bulk-lesson-996-3-5': ['Traffic is heavy today.', '今天路上很堵。', 'heavy traffic 交通拥堵'],
+  's-bulk-lesson-996-3-6': ['We missed the bus.', '我们错过公交了。', 'miss the bus 错过公交'],
+  's-bulk-lesson-996-3-7': ['Next train arrives soon.', '下一班地铁马上到。', '通勤常用短句'],
+  's-bulk-lesson-996-3-8': ['Hold the handrail tightly.', '抓紧扶手。', 'handrail 扶手'],
+  's-bulk-lesson-996-3-9': ['Mind the platform gap.', '小心站台缝隙。', '地铁常见提示语'],
+  's-bulk-lesson-996-3-10': ['Is this seat free?', '这个座位有人吗？', '公共场合礼貌询问'],
+  's-bulk-lesson-996-3-11': ['Next stop is mine.', '下一站我下车。', '地铁公交实用表达'],
+  's-bulk-lesson-996-3-12': ['Walk with me outside.', '陪我走出去吧。', 'walk with sb. 陪某人走'],
+  's-bulk-lesson-996-3-13': ['Text me upon arrival.', '到了发消息给我。', 'text sb. 发消息'],
+  's-bulk-lesson-996-3-14': ['Drive safely today.', '今天开车注意安全。', '出行告别祝福'],
+  's-bulk-lesson-996-3-15': ['Fasten your seatbelt.', '系好安全带。', 'fasten seatbelt 系安全带'],
+  's-bulk-lesson-996-3-16': ['Stop at the corner.', '在前面路口停一下。', '打车常用短句'],
+  's-bulk-lesson-996-3-18': ['I bike to work.', '我骑车去上班。', 'bike 作动词表示骑车'],
+  's-bulk-lesson-996-3-20': ['See you tonight!', '今晚见！', '高频告别表达'],
+
+  // lesson-996-4 四、居家放松
+  's-996-4-1': ['Turn down the volume.', '把音量调小。', 'turn down 调低音量'],
+  's-bulk-lesson-996-4-1': ['Home sweet home!', '回到家真舒服！', '经典居家感叹短语'],
+  's-bulk-lesson-996-4-2': ['Kick off your shoes.', '把鞋脱掉放松吧。', 'kick off 轻松脱鞋'],
+  's-bulk-lesson-996-4-3': ['What a long day!', '真是漫长的一天！', '感叹句 What a ...'],
+  's-bulk-lesson-996-4-4': ['Take a hot shower.', '洗个热水澡吧。', 'take a shower 淋浴'],
+  's-bulk-lesson-996-4-5': ['Turn on the AC.', '把空调打开。', 'AC = air conditioner'],
+  's-bulk-lesson-996-4-6': ['Dim the lights please.', '请把灯光调暗。', 'dim 作动词“调暗”'],
+  's-bulk-lesson-996-4-7': ['Watch something fun tonight?', '今晚看点轻松的？', '休闲口语短句'],
+  's-bulk-lesson-996-4-8': ['Pass the remote please.', '把遥控器递给我。', 'remote 遥控器'],
+  's-bulk-lesson-996-4-9': ['Read before sleeping.', '睡前看会儿书。', 'before + doing'],
+  's-bulk-lesson-996-4-10': ['Check the door lock.', '检查一下门锁。', '睡前安全习惯'],
+  's-bulk-lesson-996-4-11': ['Set your morning alarm.', '定好明早的闹钟。', 'set alarm 定闹钟'],
+  's-bulk-lesson-996-4-12': ['Silence your phone tonight.', '今晚把手机静音。', 'silence 作动词“静音”'],
+  's-bulk-lesson-996-4-13': ['Brew some hot tea.', '泡一点热茶吧。', 'brew tea 泡茶'],
+  's-bulk-lesson-996-4-14': ['Fold the clean laundry.', '把干净衣服叠起来。', 'fold laundry 叠衣服'],
+  's-bulk-lesson-996-4-15': ['Take out the trash.', '把垃圾扔出去。', 'take out the trash 倒垃圾'],
+  's-bulk-lesson-996-4-16': ['Turn off all lights.', '关掉所有的灯。', '睡前常用短句'],
+  's-bulk-lesson-996-4-17': ['Pull up your blanket.', '把被子盖好。', 'blanket 毯子/被子'],
+  's-bulk-lesson-996-4-18': ['I feel very sleepy.', '我现在特别困。', 'sleepy 困倦的'],
+  's-bulk-lesson-996-4-19': ['Stop scrolling your phone.', '别再刷手机了。', 'scroll 刷屏'],
+  's-bulk-lesson-996-4-20': ['Good night, sleep tight!', '晚安，睡个好觉！', '经典晚安短句'],
+
+  // lesson-996-5 五、超市购物
+  's-996-5-4': ['Pay by card?', '可以刷卡吗？', '日常结账极简问句'],
+  's-996-5-5': ['I brought a bag.', '我自带了购物袋。', '环保购物高频句'],
+  's-bulk-lesson-996-5-1': ['Grab a shopping basket.', '拿个手提购物篮。', 'shopping basket 购物篮'],
+  's-bulk-lesson-996-5-2': ['Check our shopping list.', '看一下购物清单。', 'shopping list 购物清单'],
+  's-bulk-lesson-996-5-3': ['Pick fresh red tomatoes.', '挑新鲜的红西红柿。', 'pick 挑选'],
+  's-bulk-lesson-996-5-4': ['How much are these?', '这些多少钱？', '询价高频短句'],
+  's-bulk-lesson-996-5-5': ['This brand is cheaper.', '这个牌子更便宜。', 'cheaper 更便宜'],
+  's-bulk-lesson-996-5-6': ['Grab a dozen eggs.', '拿一打鸡蛋。', 'a dozen 一打（12个）'],
+  's-bulk-lesson-996-5-7': ['Fresh bread smells great!', '现烤面包真香！', '感官动词 smell + 形容词'],
+  's-bulk-lesson-996-5-8': ['Any discount coupons today?', '今天有优惠券吗？', 'discount coupon 优惠券'],
+  's-bulk-lesson-996-5-9': ['The line moves fast.', '结账队伍走得很快。', 'move fast 移动快'],
+  's-bulk-lesson-996-5-10': ['Try self-checkout over there.', '去那边自助结账吧。', 'self-checkout 自助结账'],
+  's-bulk-lesson-996-5-11': ['One paper bag, please.', '请给我一个纸袋。', '结账常用短句'],
+  's-bulk-lesson-996-5-12': ['Keep the receipt safely.', '把小票收好。', 'receipt 购物小票'],
+  's-bulk-lesson-996-5-13': ['Is tax included here?', '这里含税了吗？', 'tax included 含税'],
+  's-bulk-lesson-996-5-14': ['We forgot dish soap.', '我们忘了买洗洁精。', 'dish soap 洗洁精'],
+  's-bulk-lesson-996-5-15': ['Help carry these bags.', '帮我拎一下这些袋子。', 'carry 搬运/拎'],
+
+  // lesson-996-6 六、下厨做饭
+  's-996-6-1': ['Chop the onions finely.', '把洋葱切碎。', 'chop 切块/切碎'],
+  's-996-6-3': ['Add a little salt.', '加一点盐。', '做饭调味常用短句'],
+  's-996-6-4': ['Set a ten-minute timer.', '定个十分钟计时器。', 'timer 计时器'],
+  's-bulk-lesson-996-6-1': ['Wash the vegetables thoroughly.', '把蔬菜彻底洗干净。', 'thoroughly 彻底地'],
+  's-bulk-lesson-996-6-2': ['Peel the potatoes first.', '先把土豆削皮。', 'peel 削皮'],
+  's-bulk-lesson-996-6-3': ['Heat some olive oil.', '热一点橄榄油。', 'olive oil 橄榄油'],
+  's-bulk-lesson-996-6-4': ['Stir the sauce gently.', '轻轻搅拌酱汁。', 'stir 搅拌'],
+  's-bulk-lesson-996-6-5': ['Lower the heat now.', '现在把火调小。', 'lower the heat 调小火'],
+  's-bulk-lesson-996-6-6': ['Taste the hot soup.', '尝一下这热汤。', 'taste 品尝'],
+  's-bulk-lesson-996-6-7': ['Cover the pot tightly.', '把锅盖盖严。', 'cover 盖上'],
+  's-bulk-lesson-996-6-8': ['Preheat the oven first.', '先把烤箱预热一下。', 'preheat 预热'],
+  's-bulk-lesson-996-6-9': ['Flip the steak over.', '把牛排翻个面。', 'flip over 翻面'],
+  's-bulk-lesson-996-6-10': ['Crack two fresh eggs.', '打两个新鲜鸡蛋。', 'crack eggs 打鸡蛋'],
+  's-bulk-lesson-996-6-11': ['Sprinkle some black pepper.', '撒一点黑胡椒。', 'sprinkle 撒'],
+  's-bulk-lesson-996-6-12': ['Dinner is served!', '开饭啦！', '经典上菜短句'],
+  's-bulk-lesson-996-6-13': ['Pack the leftovers away.', '把剩菜收进保鲜盒。', 'leftovers 剩菜'],
+  's-bulk-lesson-996-6-14': ['Soak the greasy pan.', '把油锅泡一会儿。', 'soak 浸泡'],
+  's-bulk-lesson-996-6-15': ['Wipe down the stove.', '把灶台擦干净。', 'stove 炉灶'],
+
+  // lesson-996-7 七、运动健身
+  's-996-7-3': ['I work out regularly.', '我经常锻炼。', 'work out 健身锻炼'],
+  's-996-7-4': ['Take a deep breath.', '深吸一口气。', 'deep breath 深呼吸'],
+  's-bulk-lesson-996-7-1': ['Stretch after your workout.', '运动完记得拉伸。', 'stretch 拉伸'],
+  's-bulk-lesson-996-7-2': ['Start with brisk walking.', '先从快走热身开始。', 'brisk walking 快走'],
+  's-bulk-lesson-996-7-3': ['Keep your back straight.', '背部保持挺直。', '健身姿势提醒'],
+  's-bulk-lesson-996-7-4': ['Pace yourself well.', '控制好自己的节奏。', 'pace yourself 控制节奏'],
+  's-bulk-lesson-996-7-5': ['I ran five kilometers.', '我跑了五公里。', 'kilometer 公里'],
+  's-bulk-lesson-996-7-6': ['My legs feel sore.', '我两条腿有点酸。', 'sore 肌肉酸痛'],
+  's-bulk-lesson-996-7-7': ['Hit the gym tonight?', '今晚去健身房吗？', 'hit the gym 去健身房'],
+  's-bulk-lesson-996-7-8': ['Focus on steady breathing.', '专注平稳的呼吸。', 'focus on 专注于'],
+  's-bulk-lesson-996-7-9': ['Take a short break.', '稍微休息一下。', 'short break 短暂休息'],
+  's-bulk-lesson-996-7-11': ['Exercise boosts my energy.', '运动让我精力充沛。', 'boost energy 提升精力'],
+  's-bulk-lesson-996-7-12': ['Track your daily steps.', '记录每天的步数。', 'daily steps 每日步数'],
+  's-bulk-lesson-996-7-13': ['Try yoga for flexibility.', '试试瑜伽练柔韧度。', 'flexibility 柔韧性'],
+  's-bulk-lesson-996-7-14': ['Cool down slowly now.', '现在慢慢放松冷身。', 'cool down 运动后冷身'],
+  's-bulk-lesson-996-7-15': ['Drink plenty of water.', '多喝点水补充水分。', 'plenty of 大量的'],
+
+  // lesson-996-8 八、周末休闲
+  's-996-8-1': ['Any weekend plans?', '周末有什么安排？', '最地道的周末寒暄'],
+  's-996-8-2': ['Walk in the park?', '去公园散散步？', '轻松邀约短句'],
+  's-996-8-3': ['Perfect weather for picnics!', '太适合去野餐的天气！', 'picnic 野餐'],
+  's-996-8-4': ['Sleep in tomorrow!', '明天睡个懒觉！', 'sleep in 睡懒觉'],
+  's-bulk-lesson-996-8-1': ['Watch a movie tonight?', '今晚看场电影吗？', '周末娱乐邀约'],
+  's-bulk-lesson-996-8-2': ['Try that new bakery?', '去试试那家新面包店？', 'bakery 面包店'],
+  's-bulk-lesson-996-8-3': ['Read by the window.', '靠在窗边看会儿书。', '悠闲居家场景'],
+  's-bulk-lesson-996-8-4': ['Take a road trip.', '来趟短途自驾游。', 'road trip 自驾游'],
+  's-bulk-lesson-996-8-5': ['Meet at the cafe.', '我们在咖啡馆碰面。', 'cafe 咖啡馆'],
+  's-bulk-lesson-996-8-6': ['I enjoy weekend gardening.', '我喜欢周末养花种草。', 'gardening 园艺'],
+  's-bulk-lesson-996-8-7': ['Unplug from work today.', '今天彻底远离工作。', 'unplug 放松断网'],
+  's-bulk-lesson-996-8-8': ['Invite friends for dinner.', '请朋友来吃晚饭。', 'invite 邀请'],
+  's-bulk-lesson-996-8-9': ['Free museum entry today!', '今天博物馆免费入场！', 'free entry 免费入场'],
+  's-bulk-lesson-996-8-10': ['Browse the local bookstore.', '去逛逛附近的书店。', 'browse 随意浏览'],
+  's-bulk-lesson-996-8-11': ['Look at that sunset!', '快看那绝美日落！', 'sunset 日落'],
+  's-bulk-lesson-996-8-12': ['Take time to recharge.', '花点时间充充电。', 'recharge 恢复精力'],
+  's-bulk-lesson-996-8-13': ['Play a board game.', '一起玩局桌游吧。', 'board game 桌游'],
+  's-bulk-lesson-996-8-14': ['Weekends fly by fast.', '周末总是过得飞快。', 'fly by 飞逝'],
+  's-bulk-lesson-996-8-15': ['Ready for next week!', '准备好迎接下周啦！', '积极开启新一周'],
+
+  // =========================================================================
+  // 课程 2：出国旅行必备生存英语（初级 · 严格 2–5 词）
+  // =========================================================================
+
+  // lesson-travel-1 一、机场与酒店
+  's-trv-1-1': ['Window seat, please.', '请给我靠窗座位。', '值机选座高频短句'],
+  's-trv-1-2': ['Where is baggage claim?', '行李提取处在哪里？', 'baggage claim 行李提取处'],
+  's-trv-1-4': ['Check, please.', '麻烦结一下账。', '餐厅/前台极简买单句'],
+  's-bulk-lesson-travel-1-1': ['Here is my passport.', '这是我的护照。', '过关/值机必备'],
+  's-bulk-lesson-travel-1-2': ['Check this bag please.', '请托运这件行李。', 'check a bag 托运行李'],
+  's-bulk-lesson-travel-1-3': ['Is the flight on-time?', '航班准点起飞吗？', 'on-time 准点'],
+  's-bulk-lesson-travel-1-4': ['Which boarding gate?', '在哪个登机口？', 'boarding gate 登机口'],
+  's-bulk-lesson-travel-1-5': ['Could we swap seats?', '我们能换个座位吗？', 'swap seats 换座位'],
+  's-bulk-lesson-travel-1-6': ['I have a layover.', '我有一班转机停留。', 'layover 转机停留'],
+  's-bulk-lesson-travel-1-7': ['My luggage is missing.', '我的行李找不到了。', 'luggage 行李'],
+  's-bulk-lesson-travel-1-8': ['I have a reservation.', '我预订了房间。', 'reservation 预订'],
+  's-bulk-lesson-travel-1-9': ['Is breakfast included?', '含早餐吗？', '酒店入住必问'],
+  's-bulk-lesson-travel-1-10': ['Quiet room, please.', '请给我安静的房间。', '酒店选房需求'],
+  's-bulk-lesson-travel-1-11': ['Store my luggage here?', '能在这里寄存行李吗？', 'store luggage 寄存行李'],
+  's-bulk-lesson-travel-1-12': ['Call a taxi, please.', '请帮我叫辆出租车。', '前台常用请求'],
+  's-bulk-lesson-travel-1-13': ['My key card failed.', '我的房卡刷不开了。', 'key card 房卡'],
+  's-bulk-lesson-travel-1-14': ['Extra pillow, please.', '请多给一个枕头。', '客房服务短句'],
+  's-bulk-lesson-travel-1-15': ['Where is currency exchange?', '货币兑换处在哪里？', 'currency exchange 换汇'],
+
+  // lesson-travel-2 二、餐厅点餐与问路
+  's-trv-2-3': ['What is the Wi-Fi?', '请问 Wi-Fi 密码是多少？', '旅行连网高频问句'],
+  's-bulk-lesson-travel-2-1': ['Table for two, please.', '请来张两人桌。', '餐厅进门第一句'],
+  's-bulk-lesson-travel-2-2': ['English menu, please.', '请给我英文菜单。', '点餐常用短句'],
+  's-bulk-lesson-travel-2-3': ['No peanuts, please.', '请不要加花生。', '过敏提醒必备'],
+  's-bulk-lesson-travel-2-4': ['Less spicy, please.', '请做得少辣一点。', '点菜口味要求'],
+  's-bulk-lesson-travel-2-5': ['Water, no ice please.', '来杯不加冰的水。', '点饮品实用表达'],
+  's-bulk-lesson-travel-2-6': ['Everything tastes wonderful!', '每道菜都太好吃了！', '称赞餐厅美食'],
+  's-bulk-lesson-travel-2-7': ['Box it up, please.', '请帮我打包带走。', 'box up 打包剩菜'],
+  's-bulk-lesson-travel-2-8': ['Split the bill, please.', '麻烦分开结账。', 'split the bill AA制/分账'],
+  's-bulk-lesson-travel-2-9': ['Where is downtown?', '市中心往哪边走？', 'downtown 市中心'],
+  's-bulk-lesson-travel-2-10': ['Turn left right ahead.', '就在前面左转。', '指路高频短语'],
+  's-bulk-lesson-travel-2-11': ['Which subway line?', '坐哪条地铁线？', '问路常用简句'],
+  's-bulk-lesson-travel-2-12': ['One single ticket, please.', '请买一张单程票。', 'single ticket 单程票'],
+  's-bulk-lesson-travel-2-13': ['Show me here please.', '请在地图上指给我看。', '问路配合手机地图'],
+  's-bulk-lesson-travel-2-14': ['Any pharmacy nearby?', '附近有药店吗？', 'pharmacy 药房'],
+  's-bulk-lesson-travel-2-15': ['Thank you so much!', '真是太感谢你了！', '礼貌致谢高频句'],
+
+  // =========================================================================
+  // 课程 3：日常口语精选（初级 · 严格 2–5 词）
+  // =========================================================================
+
+  // lesson-select-1 精选口语1 · 高频回应
+  's-bulk-lesson-select-1-1': ['No way, seriously?', '不可能吧，真的吗？', '表示难以置信'],
+  's-bulk-lesson-select-1-2': ['I totally agree.', '我完全同意。', '强烈赞同的高频短句'],
+  's-bulk-lesson-select-1-3': ['Sounds like a plan!', '听起来是个好计划！', '美式高频赞成回应'],
+  's-bulk-lesson-select-1-4': ['Fair enough!', '说得有道理！', '表示认可对方观点'],
+  's-bulk-lesson-select-1-6': ['Easier said than done.', '说起来容易做起来难。', '经典四词谚语'],
+  's-bulk-lesson-select-1-7': ['That is a point.', '你说得很有道理。', '肯定对方观点'],
+  's-bulk-lesson-select-1-8': ['Tell me about it!', '可不是嘛！', '表示强烈共鸣'],
+  's-bulk-lesson-select-1-9': ['No big deal.', '没什么大不了的。', '安慰或淡化小事'],
+  's-bulk-lesson-select-1-10': ['Let me double check.', '让我再确认一遍。', 'double check 二次核实'],
+  's-bulk-lesson-select-1-11': ['Hands down the best!', '毫无疑问是最棒的！', 'hands down 毫无疑问'],
+  's-bulk-lesson-select-1-13': ['I am still undecided.', '我还在犹豫中。', 'undecided 拿不定主意'],
+  's-bulk-lesson-select-1-14': ['That rings a bell.', '这听着好耳熟。', 'ring a bell 听着熟悉'],
+  's-bulk-lesson-select-1-15': ['Long story short.', '长话短说。', '归纳重点必用短语'],
+  's-bulk-lesson-select-1-16': ['No wonder!', '难怪如此！', '恍然大悟高频回应'],
+  's-bulk-lesson-select-1-17': ['Just say the word.', '只要你一句话。', '爽快答应帮忙'],
+  's-bulk-lesson-select-1-18': ['By all means!', '当然可以，请便！', '礼貌爽快地允许'],
+  's-bulk-lesson-select-1-19': ['Either way works.', '哪种方式都可以。', '表示随和都行'],
+  's-bulk-lesson-select-1-22': ['Loud and clear!', '听得清清楚楚！', '清晰收到信息'],
+  's-bulk-lesson-select-1-24': ['Give me a second.', '给我一秒钟。', '请求稍等片刻'],
+  's-bulk-lesson-select-1-25': ['Play it by ear.', '咱们看情况再定。', '灵活应变高频表达'],
+  's-bulk-lesson-select-1-27': ['Do not mention it.', '别客气。', '回应感谢的礼貌表达'],
+  's-bulk-lesson-select-1-28': ['Beside the point.', '那完全偏题了。', 'beside the point 离题'],
+  's-bulk-lesson-select-1-29': ['Time really flies!', '时间过得真快！', '日常高频感叹'],
+  's-bulk-lesson-select-1-30': ['Keep your fingers crossed!', '祝一切顺利好运！', '祈祷好运经典短语'],
+
+  // lesson-select-2 精选口语2 · 社交寒暄
+  's-bulk-lesson-select-2-1': ['Long time no see!', '好久不见！', '老友重逢第一句'],
+  's-bulk-lesson-select-2-2': ['Nice meeting you!', '很高兴见到你！', '见面寒暄'],
+  's-bulk-lesson-select-2-3': ['Thanks for having me!', '谢谢款待邀请我！', '做客致谢高频句'],
+  's-bulk-lesson-select-2-4': ['How is everything?', '最近一切都好吗？', '万能问候短句'],
+  's-bulk-lesson-select-2-5': ['You look amazing today!', '你今天气色真棒！', '真诚夸赞开场'],
+  's-bulk-lesson-select-2-6': ['Sorry I am late.', '抱歉我迟到了。', '迟到致歉必备'],
+  's-bulk-lesson-select-2-8': ['Want something to drink?', '想喝点什么吗？', '招待客人高频句'],
+  's-bulk-lesson-select-2-9': ['How is your family?', '你家人都好吗？', '关心对方家人'],
+  's-bulk-lesson-select-2-10': ['Say hi for me.', '替我问声好。', '转达问候极简表达'],
+  's-bulk-lesson-select-2-11': ['I should get going.', '我差不多该走了。', '礼貌告辞'],
+  's-bulk-lesson-select-2-12': ['Great catching up!', '今天叙旧真开心！', 'catch up 叙旧聊天'],
+  's-bulk-lesson-select-2-13': ['Call me anytime.', '随时给我打电话。', '热情告别'],
+  's-bulk-lesson-select-2-14': ['Get home safely!', '回去路上注意安全！', '暖心道别'],
+  's-bulk-lesson-select-2-16': ['Free for lunch Friday?', '周五有空吃午饭吗？', '约饭极简表达'],
+  's-bulk-lesson-select-2-17': ['Count me in!', '算我一个！', '爽快答应邀约'],
+  's-bulk-lesson-select-2-18': ['May I join you?', '我可以一起吗？', '礼貌请求加入'],
+  's-bulk-lesson-select-2-19': ['Please take a seat.', '请坐吧。', '招待落座'],
+  's-bulk-lesson-select-2-20': ['Meet my friend Alex.', '认识下我朋友 Alex。', '介绍朋友'],
+  's-bulk-lesson-select-2-21': ['Heard great things!', '久仰大名啦！', '初次见面好感拉满'],
+  's-bulk-lesson-select-2-22': ['What is your job?', '你是做什么工作的？', '职场社交破冰'],
+  's-bulk-lesson-select-2-23': ['How did you meet?', '你们怎么认识的？', '聚会常见聊天'],
+  's-bulk-lesson-select-2-24': ['Reach out anytime.', '随时联系我。', 'reach out 主动联系'],
+  's-bulk-lesson-select-2-25': ['See you again soon!', '期待很快再见！', '友好告别'],
+
+  // lesson-select-3 精选口语3 · 情绪与赞美
+  's-sel-3-3': ['Go easy on yourself.', '别对自己太苛刻。', 'go easy on 对……宽容些'],
+  's-sel-3-4': ['Everything will work out.', '一切都会好起来的。', 'work out 圆满解决'],
+  's-bulk-lesson-select-3-1': ['So proud of you!', '真为你感到骄傲！', '常用鼓励表达'],
+  's-bulk-lesson-select-3-2': ['You have great taste.', '你眼光真好。', '夸赞品味'],
+  's-bulk-lesson-select-3-3': ['What a thoughtful gift!', '真贴心的礼物！', 'thoughtful 贴心的'],
+  's-bulk-lesson-select-3-4': ['Your English improved hugely!', '你的英语进步太大了！', '赞美进步'],
+  's-bulk-lesson-select-3-5': ['Love your positive attitude!', '喜欢你的积极心态！', 'positive attitude 积极态度'],
+  's-bulk-lesson-select-3-7': ['Thrilled for you!', '真替你开心激动！', 'thrilled 非常兴奋'],
+  's-bulk-lesson-select-3-8': ['You earned every bit.', '这是你应得的荣誉。', '肯定对方付出'],
+  's-bulk-lesson-select-3-9': ['Everyone makes mistakes.', '每个人都会犯错。', '温柔安慰'],
+  's-bulk-lesson-select-3-10': ['Take it easy.', '放轻松，别紧张。', '安抚情绪经典短句'],
+  's-bulk-lesson-select-3-11': ['I am always here.', '我一直都在。', '温暖陪伴'],
+  's-bulk-lesson-select-3-12': ['Chin up, keep going!', '振作起来，继续加油！', 'chin up 打起精神'],
+  's-bulk-lesson-select-3-13': ['That sounds really frustrating.', '听起来确实让人沮丧。', '共情回应'],
+  's-bulk-lesson-select-3-14': ['Thanks for your support.', '谢谢你一直支持我。', '表达感激'],
+  's-bulk-lesson-select-3-15': ['You are so kind!', '你真是太善良了！', '真诚致谢'],
+  's-bulk-lesson-select-3-16': ['That outfit suits you.', '这身衣服很衬你。', 'suit 适合、衬托'],
+  's-bulk-lesson-select-3-18': ['Happy for you both!', '真替你们俩高兴！', '送上祝福'],
+  's-bulk-lesson-select-3-19': ['Handled like a pro!', '处理得太专业了！', 'like a pro 像专业人士一样'],
+  's-bulk-lesson-select-3-20': ['Best of luck today!', '祝你今天好运！', '考前/面试前祝福'],
+
+  // lesson-select-4 精选口语4 · 求助与礼貌拒绝
+  's-sel-4-1': ['Need a quick favor.', '想请你帮个小忙。', 'do a favor 帮个忙'],
+  's-sel-4-2': ['Rain check next time?', '改天再约好吗？', 'take a rain check 改期再约'],
+  's-bulk-lesson-select-4-1': ['Got a quick minute?', '方便抽一分钟吗？', '礼貌打招呼求助'],
+  's-bulk-lesson-select-4-2': ['Hold the door please.', '麻烦扶一下门。', '日常礼貌求助'],
+  's-bulk-lesson-select-4-3': ['Need your honest advice.', '想听听你的真实建议。', 'honest advice 坦诚建议'],
+  's-bulk-lesson-select-4-4': ['Help lift this box?', '能帮我抬下箱子吗？', '实用求助短句'],
+  's-bulk-lesson-select-4-5': ['Know the station way?', '知道去车站怎么走吗？', '简洁问路'],
+  's-bulk-lesson-select-4-6': ['Thanks for helping out!', '谢谢你特意来帮忙！', 'help out 帮大忙'],
+  's-bulk-lesson-select-4-7': ['My schedule is packed.', '我今天日程排满了。', 'packed 排得满满的'],
+  's-bulk-lesson-select-4-8': ['I have to pass.', '这次我先不去了。', 'pass 委婉拒绝邀约'],
+  's-bulk-lesson-select-4-9': ['I already have plans.', '我已经有安排了。', '礼貌回绝'],
+  's-bulk-lesson-select-4-10': ['Let me confirm tomorrow.', '我明天再回复确认。', 'confirm 确认'],
+  's-bulk-lesson-select-4-11': ['Thanks, I am good.', '谢谢，我现在不需要。', '美式高频礼貌婉拒'],
+  's-bulk-lesson-select-4-12': ['Reschedule for next week?', '改约到下周怎么样？', 'reschedule 改期'],
+  's-bulk-lesson-select-4-13': ['Sorry to bother you.', '抱歉打扰你了。', '客气开场白'],
+  's-bulk-lesson-select-4-14': ['No pressure at all.', '完全不用有压力。', '体贴安慰'],
+  's-bulk-lesson-select-4-15': ['Please double check this.', '请帮我核对一下这个。', '日常协助短句'],
+
+  // =========================================================================
+  // 课程 4：美剧地道连读与口语习语精选（中级 · 严格 4–8 词）
+  // =========================================================================
+
+  's-bulk-lesson-idiom-1-10': [
+    'Keep an eye on my bag please.',
+    '请帮我照看一下包。',
+    'keep an eye on 照看、留意',
+  ],
+  's-bulk-lesson-idiom-1-11': [
+    'Let me sleep on it until tomorrow.',
+    '让我今晚考虑一下，明天答复你。',
+    'sleep on it 放一晚再做决定',
+  ],
+  's-bulk-lesson-idiom-2-6': [
+    'I passed by the skin of my teeth.',
+    '我以微弱优势惊险过关。',
+    'by the skin of one’s teeth 差一点点、惊险过关',
+  ],
+  's-bulk-lesson-idiom-2-14': [
+    'It is high time we took a break.',
+    '我们真该好好休整一下了。',
+    'It is high time + 过去式：早该做某事了',
+  ],
+
+  // =========================================================================
+  // 课程 5：高频职场办公与会议口语（中级 · 严格 4–8 词）
+  // =========================================================================
+
+  's-bulk-lesson-biz-1-6': [
+    'Let me build on what Sarah said.',
+    '我想在 Sarah 刚才的观点上补充一下。',
+    'build on 在他人观点上补充深化',
+  ],
+  's-bulk-lesson-biz-1-9': [
+    'Time is short, let us wrap up.',
+    '时间紧迫，咱们收个尾吧。',
+    'wrap up 结束会议或收尾',
+  ],
+  's-bulk-lesson-biz-1-14': [
+    'Make sure we share the same page.',
+    '请确保我们大家的理解保持一致。',
+    'on the same page 达成共识',
+  ],
+  's-bulk-lesson-biz-2-4': [
+    'Can we push launch back two days?',
+    '我们能把上线日期往后推两天吗？',
+    'push back 推迟日程',
+  ],
+  's-bulk-lesson-biz-2-6': [
+    'I attached the latest deck for review.',
+    '附件里是最新的演示文稿供你审阅。',
+    'deck 职场常指 PPT/幻灯片',
+  ],
+  's-bulk-lesson-biz-2-8': [
+    'I will follow up with design today.',
+    '我今天去跟设计团队跟进一下。',
+    'follow up with 跟进某人/某团队',
+  ],
+  's-bulk-lesson-biz-2-11': [
+    'Could you share a rough effort estimate?',
+    '能给我一个大概的工作量预估吗？',
+    'rough estimate 粗略预估',
+  ],
+
+  // =========================================================================
+  // 课程 6：雅思托福高频核心句型（高级 · 长句，最低 8 词）
+  // =========================================================================
+
+  // lesson-ielts-1 一、观点表达与论证
+  's-ielts-1-1': [
+    'Rapid technological innovation has fundamentally transformed how students access modern education worldwide.',
+    '飞速的技术创新从根本上改变了全球学生获取现代教育的方式。',
+    '主谓宾 + how 引导宾语从句，雅思教育类高分主旨句',
+  ],
+  's-ielts-1-3': [
+    'Consistent daily habits gradually accumulate over time to create a lasting positive impact.',
+    '持之以恒的日常习惯会随时间逐步累积，带来持久而积极的影响。',
+    'to do 不定式表结果，常见个人成长论证句型',
+  ],
+  's-bulk-lesson-ielts-1-2': [
+    'Remote work not only offers greater scheduling flexibility but also reduces daily commuting stress for employees.',
+    '远程办公不仅为员工提供了更大的时间灵活性，还减轻了日常通勤压力。',
+    'not only ... but also ... 递进并列高分结构',
+  ],
+  's-bulk-lesson-ielts-1-3': [
+    'Expanding reliable public transportation networks plays a vital role in reducing urban air pollution.',
+    '扩建可靠的公共交通网络在减少城市空气污染方面发挥着至关重要的作用。',
+    '动名词短语作主语 + play a vital role in ...',
+  ],
+  's-bulk-lesson-ielts-1-4': [
+    'Modern digital devices have dramatically reshaped how people communicate across geographical and cultural boundaries.',
+    '现代数字设备极大地重塑了人们跨越地理与文化边界的沟通方式。',
+    'dramatically reshape 动词升级替换 change',
+  ],
+  's-bulk-lesson-ielts-1-5': [
+    'Governments around the world should allocate greater funding toward clean and renewable energy infrastructure.',
+    '各国政府应当向清洁及可再生能源基础设施投入更多资金。',
+    'allocate funding toward ... 托福/雅思政府类高频搭配',
+  ],
+  's-bulk-lesson-ielts-1-6': [
+    'Meaningful cultural exchange significantly broadens our global horizons while fostering mutual respect among nations.',
+    '有意义的文化交流不仅极大拓宽了我们的国际视野，还增进了各国间的相互尊重。',
+    'while + V-ing 伴随状语从句',
+  ],
+  's-bulk-lesson-ielts-1-7': [
+    'Reading diverse books on a regular basis effectively enhances analytical reasoning and critical thinking skills.',
+    '坚持阅读各类书籍能够有效提升分析推理与批判性思维能力。',
+    'on a regular basis 替代 regularly 的地道学术表达',
+  ],
+  's-bulk-lesson-ielts-1-9': [
+    'Although social media brings unprecedented opportunities for connection, it also introduces serious privacy challenges.',
+    '尽管社交媒体为人们带来了前所未有的连接机遇，但它也引发了严峻的隐私挑战。',
+    'Although 让步状语从句呈现双面论证',
+  ],
+  's-bulk-lesson-ielts-1-11': [
+    'Early childhood experiences strongly influence how individuals form emotional resilience and long-term adult habits.',
+    '童年早期的经历深刻影响着个体如何塑造情绪韧性及长期的成年习惯。',
+    'influence + how 引导宾语从句',
+  ],
+
+  // lesson-ielts-2 二、因果论证与高分强调句
+  's-ielts-2-1': [
+    'It is widely acknowledged that maintaining physical and mental health matters far more than material wealth.',
+    '人们普遍认为，保持身心健康远比物质财富更加重要。',
+    'It is widely acknowledged that ... 经典客观论证主语从句',
+  ],
+  's-ielts-2-2': [
+    'Only through sustained and focused effort can learners achieve remarkable progress in language mastery.',
+    '唯有通过持续而专注的努力，学习者才能在语言掌握上取得显著进步。',
+    'Only + 介词短语置句首引起部分倒装，写作提分亮点',
+  ],
+  's-ielts-2-3': [
+    'From my perspective, embracing lifelong learning is essential for staying adaptable in a rapidly changing economy.',
+    '在我看来，拥抱终身学习是在瞬息万变的经济环境中保持适应力的关键。',
+    'From my perspective + 动名词作主语',
+  ],
+  's-bulk-lesson-ielts-2-4': [
+    'Compared with previous decades, breaking news and scientific knowledge now spread almost instantaneously worldwide.',
+    '与过去几十年相比，如今突发新闻与科学知识几乎能在全球瞬间传播。',
+    'Compared with ... 过去分词短语作状语对比古今',
+  ],
+  's-bulk-lesson-ielts-2-7': [
+    'Ultimately, achieving sustainable economic growth requires balancing immediate social needs with long-term environmental vision.',
+    '归根结底，实现可持续经济增长需要在眼前的社会需求与长远的环境愿景之间取得平衡。',
+    'balance A with B 学术高频动宾搭配',
+  ],
+  's-bulk-lesson-ielts-2-8': [
+    'Without adequate restorative sleep each night, cognitive focus and overall workplace productivity decline sharply.',
+    '每晚若缺乏充足的恢复性睡眠，认知专注度与整体工作效率都会急剧下降。',
+    'Without ... 含蓄虚拟/条件状语结构',
+  ],
+  's-bulk-lesson-ielts-2-10': [
+    'In conclusion, forward-looking public policies will inevitably benefit both current citizens and every future generation.',
+    '总之，富有远见的公共政策必将惠及当代公民以及未来的每一代人。',
+    'In conclusion + both ... and ... 经典结尾升华句',
+  ],
+};

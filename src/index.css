@@ -1,0 +1,254 @@
+@import "tailwindcss";
+
+:root {
+  --main-bg: #f1f4fd;
+  --surface: #ffffff;
+  --surface-soft: #f8fafe;
+  --brand-blue: #2563eb;
+  --brand-blue-hover: #1d4ed8;
+  --aside-active-bg: #dbeafe;
+  --aside-active-text: #1d4ed8;
+
+  /* JuYou Dark Practice Room exact tokens */
+  --bg-deep-space: #020204;
+  --cyber-header-bg: rgba(6, 7, 10, 0.96);
+  --neon-cyan: #00f0ff;
+  --neon-green: #00ff9d;
+  --neon-red: #ff0055;
+  --neon-yellow: #ffcc00;
+  --neon-purple: #bf7fff;
+  --neon-pink: #ff7eb3;
+  --neon-teal: #4fd1c5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--main-bg);
+  color: #1e293b;
+}
+
+.practice-dark-stage {
+  background-color: #020204;
+  background-image: radial-gradient(circle at 50% 42%, rgba(14, 34, 56, 0.28) 0%, rgba(2, 2, 4, 0.96) 62%, #020204 100%);
+  color: #e5e7eb;
+}
+
+.practice-light-stage {
+  background-color: #f8fafc;
+  background-image: radial-gradient(circle at 50% 35%, #ffffff 0%, #eef2f9 70%, #e2e8f0 100%);
+  color: #0f172a;
+}
+
+.font-input-default {
+  font-family: 'Plus Jakarta Sans', 'Noto Sans SC', system-ui, sans-serif;
+}
+
+.font-input-modern {
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+}
+
+.font-input-rounded {
+  font-family: 'SF Pro Rounded', 'Nunito', 'Plus Jakarta Sans', ui-rounded, sans-serif;
+}
+
+.font-input-classic {
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+}
+
+@keyframes shakeX {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+.animate-shake {
+  animation: shakeX 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeInUp 0.26s ease-out both;
+}
+
+@keyframes micPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(0, 240, 255, 0.45), 0 0 24px rgba(0, 240, 255, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(0, 240, 255, 0), 0 0 36px rgba(0, 240, 255, 0.45);
+  }
+}
+
+.mic-pulse {
+  animation: micPulse 1.8s infinite;
+}
+
+/* Custom thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.6);
+}
+
+/* ==================== Verbatim Rich Article Reader (PrepEdu Guide) ==================== */
+.prepedu-article {
+  line-height: 1.85;
+  font-size: var(--reader-font-size, 15px);
+  font-family: var(--reader-font-family, inherit);
+}
+.prepedu-article h2 {
+  font-size: 1.45em;
+  font-weight: 800;
+  margin-top: 1.75rem;
+  margin-bottom: 0.9rem;
+  line-height: 1.4;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+.prepedu-article > h2:first-child,
+.prepedu-article .prepedu-intro + h2 {
+  margin-top: 1.25rem;
+}
+.prepedu-article h3 {
+  font-size: 1.18em;
+  font-weight: 700;
+  margin-top: 1.5rem;
+  margin-bottom: 0.65rem;
+  line-height: 1.45;
+}
+.prepedu-article h4 {
+  font-size: 1.05em;
+  font-weight: 700;
+  margin-top: 1.2rem;
+  margin-bottom: 0.5rem;
+}
+.prepedu-article p {
+  margin-bottom: 0.95rem;
+}
+.prepedu-article ul,
+.prepedu-article ol {
+  margin-bottom: 1rem;
+  padding-left: 1.5rem;
+}
+.prepedu-article ul {
+  list-style-type: disc;
+}
+.prepedu-article ol {
+  list-style-type: decimal;
+}
+.prepedu-article li {
+  margin-bottom: 0.45rem;
+}
+.prepedu-article figure.image,
+.prepedu-article figure {
+  margin: 1.5rem 0;
+  text-align: center;
+}
+.prepedu-article figure img,
+.prepedu-article img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.9rem;
+  margin: 0 auto;
+  display: block;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+}
+.prepedu-article figcaption {
+  margin-top: 0.55rem;
+  font-size: 0.78rem;
+  opacity: 0.72;
+}
+.prepedu-article .table,
+.prepedu-article figure.table {
+  width: 100%;
+  overflow-x: auto;
+  margin: 1.25rem 0;
+  text-align: left;
+}
+.prepedu-article table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  line-height: 1.6;
+  margin: 1.15rem 0;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+.prepedu-article th,
+.prepedu-article td {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  vertical-align: top;
+  text-align: left;
+}
+.prepedu-article.prepedu-light th {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  font-weight: 700;
+}
+.prepedu-article.prepedu-light tr:nth-child(even) td {
+  background-color: #f8fafc;
+}
+.prepedu-article.prepedu-light a {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.prepedu-article.prepedu-dark th {
+  background-color: rgba(30, 58, 138, 0.35);
+  color: #e2e8f0;
+  font-weight: 700;
+}
+.prepedu-article.prepedu-dark tr:nth-child(even) td {
+  background-color: rgba(255, 255, 255, 0.025);
+}
+.prepedu-article.prepedu-dark a {
+  color: #38bdf8;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.prepedu-article blockquote {
+  border-left: 3px solid #3b82f6;
+  padding: 0.6rem 1rem;
+  margin: 1rem 0;
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: rgba(59, 130, 246, 0.08);
+}
