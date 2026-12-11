@@ -1,3 +1,4 @@
+import type { CourseContentType, RoomModeId } from '../types';
 import {
   CHAPTER_4_LEXKITE_GROUPS,
   LEXKITE_DATASET_META,
@@ -103,6 +104,9 @@ export interface GrammarDeckMeta {
   deckType: 'confusion' | 'reading';
   readingLayout?: 'sections' | 'wordlink' | 'article';
   modeTag: string;
+  contentTypes: CourseContentType[];
+  roomModes: RoomModeId[];
+  level: '初级' | '中级' | '高级';
   category: string;
   coverTheme: string;
   sourceUrl?: string;
@@ -2600,8 +2604,11 @@ export const BUILTIN_GRAMMAR_DECKS: GrammarDeckMeta[] = [
     description:
       '系统拆解英语日常与考试中最容易用错的介词、动词、限定词、固定句型及 Lexkite 开源易混词数据集。每组配精炼口诀、多句真实语境填空、即点即查词典、英英释义对比、典型错句排雷与一键全展开阅读复盘。',
     deckType: 'confusion',
-    modeTag: '学习/阅读',
-    category: '易混辨析',
+    modeTag: '填空/阅读',
+    contentTypes: ['word'],
+    roomModes: ['fill', 'read'],
+    level: '中级',
+    category: '语法辨析',
     coverTheme: 'grammar-indigo',
     isCustom: false,
     chapters: [
@@ -2652,8 +2659,11 @@ export const BUILTIN_GRAMMAR_DECKS: GrammarDeckMeta[] = [
       '源自开源仓库 orionsheep/wordlink（data/word_chinese 全量 25,308 个单词 JSON）。将拼写高度相似、但意思不同的单词配对为「搭子」支持互动填空辨析学习与同屏精读，无形近搭子的单词支持闪卡主动回忆学习与独立精读。严格零造句、零加词、零遗漏，完整保留每个 JSON 内的读音、词形变化、全部中英释义、原配例句与 comparison 辨析；每章固定 50 组，共 333 章，支持秒级查词直达。',
     deckType: 'reading',
     readingLayout: 'wordlink',
-    modeTag: '学习/阅读',
-    category: '形近搭子阅读',
+    modeTag: '填空/阅读',
+    contentTypes: ['word'],
+    roomModes: ['fill', 'read'],
+    level: '中级',
+    category: '语法辨析',
     coverTheme: 'grammar-wordlink',
     sourceUrl: 'https://github.com/orionsheep/wordlink/tree/main/data/word_chinese',
     manifestUrl: '/data/wordlink/manifest.json',
@@ -2675,7 +2685,10 @@ export const BUILTIN_GRAMMAR_DECKS: GrammarDeckMeta[] = [
     deckType: 'reading',
     readingLayout: 'article',
     modeTag: '阅读',
-    category: '图文攻略精读',
+    contentTypes: ['article'],
+    roomModes: ['read'],
+    level: '初级',
+    category: '语法辨析',
     coverTheme: 'grammar-article',
     sourceUrl: 'https://prepedu.com/zh-hant/blog/english-confusing-word-pairs',
     manifestUrl: '/data/prepedu-confusing-guide.json',
@@ -2802,13 +2815,29 @@ export function mergeGrammarDecksWithState(
 
   const customResolved = customDecks
     .filter((d) => !deckStates[d.id]?.isDeleted)
-    .map((d) => ({
-      ...d,
-      isCustom: true,
-      isJoined: Boolean(deckStates[d.id]?.isJoined ?? d.isJoined),
-      joinedAt: deckStates[d.id]?.joinedAt ?? d.joinedAt ?? null,
-      chapters: (d.chapters || []).map((ch) => ({ ...ch, isBuiltin: false })),
-    }));
+    .map((d) => {
+      const isReading = d.deckType === 'reading';
+      return {
+        ...d,
+        level: d.level || '中级',
+        contentTypes:
+          Array.isArray(d.contentTypes) && d.contentTypes.length > 0
+            ? d.contentTypes
+            : isReading
+              ? (['article'] as CourseContentType[])
+              : (['word'] as CourseContentType[]),
+        roomModes:
+          Array.isArray(d.roomModes) && d.roomModes.length > 0
+            ? d.roomModes
+            : isReading
+              ? (['read'] as RoomModeId[])
+              : (['fill', 'read'] as RoomModeId[]),
+        isCustom: true,
+        isJoined: Boolean(deckStates[d.id]?.isJoined ?? d.isJoined),
+        joinedAt: deckStates[d.id]?.joinedAt ?? d.joinedAt ?? null,
+        chapters: (d.chapters || []).map((ch) => ({ ...ch, isBuiltin: false })),
+      };
+    });
 
   return [...builtinResolved, ...customResolved];
 }

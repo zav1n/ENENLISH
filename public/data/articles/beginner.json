@@ -1,0 +1,682 @@
+{
+  "courseId": "article-daily-beginner",
+  "articles": [
+    {
+      "id": "beg-1",
+      "orderIndex": 1,
+      "title": "A Quiet Morning at the Corner Bakery",
+      "titleCn": "街角面包店的安静清晨",
+      "articleStyle": "passage",
+      "topicTag": "日常生活",
+      "wordCount": 146,
+      "summaryCn": "讲述作者每天早上七点去街角小面包店买热面包、与老板简短寒暄并开启一天的小仪式。",
+      "paragraphs": [
+        {
+          "id": "beg-1-p1",
+          "sentences": [
+            {
+              "id": "beg-1-s1",
+              "en": "Every weekday at seven o'clock, I walk down to the small bakery on the corner of my street.",
+              "cn": "每个工作日早上七点，我都会走到街角的那家小面包店。"
+            },
+            {
+              "id": "beg-1-s2",
+              "en": "The street is still quiet at that hour, and the cool morning air feels fresh.",
+              "cn": "那个时间街道依然很安静，清凉的晨风让人感到神清气爽。"
+            },
+            {
+              "id": "beg-1-s3",
+              "en": "Before I even open the wooden door, I can already smell warm bread and roasted coffee.",
+              "cn": "还没推开那扇木门，我就已经闻到了刚出炉的面包香和烘焙咖啡的香气。"
+            }
+          ]
+        },
+        {
+          "id": "beg-1-p2",
+          "sentences": [
+            {
+              "id": "beg-1-s4",
+              "en": "The owner, Mr. Chen, always stands behind the counter with a friendly smile.",
+              "cn": "店主陈先生总是面带亲切的微笑站在柜台后面。"
+            },
+            {
+              "id": "beg-1-s5",
+              "en": "He knows my usual order by heart: one brown bread roll and a cup of black tea.",
+              "cn": "他对我常点的东西烂熟于心：一个全麦小面包配一杯红茶。"
+            },
+            {
+              "id": "beg-1-s6",
+              "en": "We only talk for a minute or two about the weather or our plans for the day.",
+              "cn": "我们只会聊上一两分钟，说说天气，或者聊聊彼此今天的安排。"
+            }
+          ]
+        },
+        {
+          "id": "beg-1-p3",
+          "sentences": [
+            {
+              "id": "beg-1-s7",
+              "en": "Then I sit near the bright window for ten minutes and enjoy my breakfast slowly.",
+              "cn": "接着我会在明亮的窗边坐上十分钟，慢慢享用我的早餐。"
+            },
+            {
+              "id": "beg-1-s8",
+              "en": "I never check my phone during this short break.",
+              "cn": "在这段短暂的休息时间里，我从不看手机。"
+            },
+            {
+              "id": "beg-1-s9",
+              "en": "That peaceful routine gives me enough energy to face a busy workday.",
+              "cn": "这个宁静的晨间习惯给了我充足的能量去面对忙碌的工作日。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "beg-1-q1",
+          "type": "detail",
+          "question": "What time does the writer usually visit the corner bakery?",
+          "options": ["At six o'clock", "At seven o'clock", "At eight o'clock", "At nine o'clock"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-1-s1",
+          "explanationCn": "第一句明确提到：Every weekday at seven o'clock（每个工作日七点）。"
+        },
+        {
+          "id": "beg-1-q2",
+          "type": "detail",
+          "question": "What is the writer's usual breakfast order?",
+          "options": ["A sweet cake and iced coffee", "Two eggs and orange juice", "A brown bread roll and black tea", "A sandwich and green tea"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "beg-1-s5",
+          "explanationCn": "第五句提到常点的是 one brown bread roll and a cup of black tea（一个全麦小面包和一杯红茶）。"
+        },
+        {
+          "id": "beg-1-q3",
+          "type": "vocab",
+          "question": "In the passage, what does 'by heart' mean in 'He knows my usual order by heart'?",
+          "options": ["From memory without looking", "With a lot of sadness", "By writing it in a notebook", "Only on special holidays"],
+          "answerIndex": 0,
+          "evidenceSentenceId": "beg-1-s5",
+          "explanationCn": "know sth. by heart 是固定搭配，表示「牢记于心、凭记忆就能背下来」。"
+        },
+        {
+          "id": "beg-1-q4",
+          "type": "inference",
+          "question": "Why does the writer avoid checking the phone during breakfast?",
+          "options": ["The bakery has no Wi-Fi", "The phone battery is always low", "To keep the morning break calm and relaxing", "Mr. Chen forbids phones inside"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "beg-1-s9",
+          "explanationCn": "结合第 7–9 句可知，作者想慢慢享受安静的十分钟早餐时光，借此积蓄能量。"
+        },
+        {
+          "id": "beg-1-q5",
+          "type": "main",
+          "question": "What is the main idea of this passage?",
+          "options": ["How to bake fresh bread at home", "Why small shops are closing down", "How a simple morning bakery habit starts the day well", "How to make friends in a new city"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "beg-1-s9",
+          "explanationCn": "全文围绕作者每天清晨去街角面包店的小习惯如何帮自己平静开启一天展开。"
+        }
+      ]
+    },
+    {
+      "id": "beg-2",
+      "orderIndex": 2,
+      "title": "How a Ten-Minute Walk Changes My Afternoon",
+      "titleCn": "午后十分钟散步如何改变我的状态",
+      "articleStyle": "passage",
+      "topicTag": "健康作息",
+      "wordCount": 152,
+      "summaryCn": "作者分享自己用午后十分钟户外散步代替第二杯咖啡，从而提神醒脑并改善夜间睡眠的经历。",
+      "paragraphs": [
+        {
+          "id": "beg-2-p1",
+          "sentences": [
+            {
+              "id": "beg-2-s1",
+              "en": "For a long time, I always felt sleepy around two o'clock in the afternoon.",
+              "cn": "很长一段时间里，我总是在下午两点左右感到犯困。"
+            },
+            {
+              "id": "beg-2-s2",
+              "en": "My eyes grew heavy while I looked at my computer screen, and simple tasks took twice as long.",
+              "cn": "盯着电脑屏幕时我眼皮直打架，原本简单的任务要花上两倍的时间。"
+            },
+            {
+              "id": "beg-2-s3",
+              "en": "At first, I tried drinking a second cup of strong coffee every afternoon.",
+              "cn": "起初，我试着每天下午再喝第二杯浓咖啡。"
+            },
+            {
+              "id": "beg-2-s4",
+              "en": "It woke me up for an hour, but later it made it hard for me to fall asleep at night.",
+              "cn": "这确实能让我清醒一小时，但后来却让我晚上很难入睡。"
+            }
+          ]
+        },
+        {
+          "id": "beg-2-p2",
+          "sentences": [
+            {
+              "id": "beg-2-s5",
+              "en": "Last month, a coworker suggested taking a short walk outside right after lunch.",
+              "cn": "上个月，一位同事建议我在午饭后立刻去户外散步一小会儿。"
+            },
+            {
+              "id": "beg-2-s6",
+              "en": "Now I leave my desk at one thirty and walk around the small park across the road.",
+              "cn": "现在我每天一点半离开工位，去马路对面的小公园里走一圈。"
+            },
+            {
+              "id": "beg-2-s7",
+              "en": "Even ten minutes of sunlight and movement makes my mind feel much clearer.",
+              "cn": "哪怕只是十分钟的阳光和走动，也能让我的头脑清醒许多。"
+            },
+            {
+              "id": "beg-2-s8",
+              "en": "Best of all, I sleep deeply at night and feel fresher the next morning.",
+              "cn": "最棒的是，我晚上睡得很沉，第二天早上也更有精神。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "beg-2-q1",
+          "type": "detail",
+          "question": "When did the writer used to feel sleepy?",
+          "options": ["Right after waking up", "Around two in the afternoon", "During dinner", "Late at midnight"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-2-s1",
+          "explanationCn": "第一句指出：I always felt sleepy around two o'clock in the afternoon。"
+        },
+        {
+          "id": "beg-2-q2",
+          "type": "detail",
+          "question": "What problem did the second cup of coffee cause?",
+          "options": ["It gave the writer a stomachache", "It cost too much money", "It made falling asleep at night difficult", "It made the writer feel hungrier"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "beg-2-s4",
+          "explanationCn": "第四句说明第二杯咖啡导致晚上难以入睡（hard for me to fall asleep at night）。"
+        },
+        {
+          "id": "beg-2-q3",
+          "type": "detail",
+          "question": "Who gave the writer the idea of walking after lunch?",
+          "options": ["A doctor", "A neighbor", "A coworker", "A family member"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "beg-2-s5",
+          "explanationCn": "第五句提到是一位同事（a coworker）提出的建议。"
+        },
+        {
+          "id": "beg-2-q4",
+          "type": "paraphrase",
+          "question": "Which sentence means the same as 'simple tasks took twice as long'?",
+          "options": ["Easy work required double the normal time", "Hard projects became very easy", "The writer finished work two hours early", "The writer did every task two times"],
+          "answerIndex": 0,
+          "evidenceSentenceId": "beg-2-s2",
+          "explanationCn": "took twice as long 即「需要平时两倍的时间（double the normal time）」。"
+        },
+        {
+          "id": "beg-2-q5",
+          "type": "main",
+          "question": "What is the writer's main takeaway from the new habit?",
+          "options": ["Coffee should never be drunk in the morning", "A short outdoor walk boosts afternoon energy without hurting sleep", "Working in a park is better than working in an office", "Lunch should always be eaten at one thirty"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-2-s8",
+          "explanationCn": "文章主旨是短时户外散步既能改善午后犯困，又不会像咖啡那样影响夜间睡眠。"
+        }
+      ]
+    },
+    {
+      "id": "beg-3",
+      "orderIndex": 3,
+      "title": "Rainy Sunday on the City Train",
+      "titleCn": "雨天周日的城市列车",
+      "articleStyle": "passage",
+      "topicTag": "城市观察",
+      "wordCount": 154,
+      "summaryCn": "描写作者在细雨绵绵的周日搭乘城市列车去探望祖母时，在车厢里观察到的温暖瞬间。",
+      "paragraphs": [
+        {
+          "id": "beg-3-p1",
+          "sentences": [
+            {
+              "id": "beg-3-s1",
+              "en": "On Sunday morning, steady rain fell across the city and turned the streets shiny and grey.",
+              "cn": "周日早晨，绵绵细雨洒满城市，把街道淋得发亮又泛灰。"
+            },
+            {
+              "id": "beg-3-s2",
+              "en": "I carried a paper bag of fresh oranges and got on the green line train to visit my grandmother.",
+              "cn": "我提着一纸袋新鲜橙子，登上了绿线列车去看望我的祖母。"
+            },
+            {
+              "id": "beg-3-s3",
+              "en": "Because it was the weekend, the train car was calm and only half full.",
+              "cn": "因为是周末，车厢里很安静，只坐了一半人。"
+            }
+          ]
+        },
+        {
+          "id": "beg-3-p2",
+          "sentences": [
+            {
+              "id": "beg-3-s4",
+              "en": "Across from me, a young father read a picture book softly to his little daughter.",
+              "cn": "在我对面，一位年轻的爸爸正轻声给小女儿读绘本。"
+            },
+            {
+              "id": "beg-3-s5",
+              "en": "Next to the door, an older woman folded a wet umbrella carefully so the floor would stay dry.",
+              "cn": "车门旁边，一位年长的女士细心收好湿雨伞，好让地板保持干爽。"
+            },
+            {
+              "id": "beg-3-s6",
+              "en": "Raindrops raced down the glass windows while the city buildings moved slowly past.",
+              "cn": "雨滴顺着车窗玻璃滑落，城市里的建筑在窗外缓缓后退。"
+            }
+          ]
+        },
+        {
+          "id": "beg-3-p3",
+          "sentences": [
+            {
+              "id": "beg-3-s7",
+              "en": "Most people complain about rainy days, yet I enjoy the slower pace they bring.",
+              "cn": "大多数人都会抱怨下雨天，但我却喜欢雨天带来的慢节奏。"
+            },
+            {
+              "id": "beg-3-s8",
+              "en": "By the time I reached my stop, the ride felt like a gentle pause in a noisy week.",
+              "cn": "等到下车时，这趟车程就像喧闹一周里一段温柔的暂停。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "beg-3-q1",
+          "type": "detail",
+          "question": "Why did the writer take the green line train?",
+          "options": ["To go to the airport", "To visit a grandmother", "To buy a new umbrella", "To meet a friend at work"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-3-s2",
+          "explanationCn": "第二句说明作者坐绿线列车是去看望祖母（to visit my grandmother）。"
+        },
+        {
+          "id": "beg-3-q2",
+          "type": "detail",
+          "question": "What was the young father doing on the train?",
+          "options": ["Talking loudly on the phone", "Eating fresh oranges", "Reading a picture book to his daughter", "Listening to music with headphones"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "beg-3-s4",
+          "explanationCn": "第四句写到年轻父亲轻声给女儿读绘本（read a picture book softly to his little daughter）。"
+        },
+        {
+          "id": "beg-3-q3",
+          "type": "detail",
+          "question": "Why did the older woman fold her umbrella carefully?",
+          "options": ["It was broken", "To keep the train floor dry", "To give it to the writer", "Because the rain had stopped"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-3-s5",
+          "explanationCn": "第五句明确说明她细心收好伞是为了让地板保持干燥（so the floor would stay dry）。"
+        },
+        {
+          "id": "beg-3-q4",
+          "type": "vocab",
+          "question": "What does 'pace' mean in 'the slower pace they bring'?",
+          "options": ["Speed or rhythm", "Weather report", "Ticket price", "Train route"],
+          "answerIndex": 0,
+          "evidenceSentenceId": "beg-3-s7",
+          "explanationCn": "pace 在这里表示「节奏、速度」，slower pace 即「更慢的节奏」。"
+        },
+        {
+          "id": "beg-3-q5",
+          "type": "inference",
+          "question": "How did the writer feel about the train ride?",
+          "options": ["Bored and impatient", "Anxious about arriving late", "Peaceful and appreciative", "Annoyed by the crowded car"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "beg-3-s8",
+          "explanationCn": "最后两句说作者享受慢节奏，觉得这段车程像「温柔的暂停」，可见内心平静而欣赏。"
+        }
+      ]
+    },
+    {
+      "id": "beg-4",
+      "orderIndex": 4,
+      "title": "Why I Still Keep a Paper Notebook",
+      "titleCn": "为什么我依然坚持用纸质笔记本",
+      "articleStyle": "passage",
+      "topicTag": "学习习惯",
+      "wordCount": 156,
+      "summaryCn": "作者解释在手机与笔记软件普及的时代，为什么自己仍喜欢随身携带小纸本记录灵感与每日三件要事。",
+      "paragraphs": [
+        {
+          "id": "beg-4-p1",
+          "sentences": [
+            {
+              "id": "beg-4-s1",
+              "en": "Nearly all my friends take notes on their phones or tablets, but I still carry a small paper notebook.",
+              "cn": "我几乎所有朋友都用手机或平板记笔记，但我依然随身带着一本小小的纸质笔记本。"
+            },
+            {
+              "id": "beg-4-s2",
+              "en": "It fits easily inside my coat pocket and never needs a charger.",
+              "cn": "它能轻松塞进我的外套口袋里，而且永远不需要充电。"
+            },
+            {
+              "id": "beg-4-s3",
+              "en": "When I open a phone app to write one idea, I often get distracted by messages and news.",
+              "cn": "当我打开手机应用想记下一个想法时，常常会被消息和新闻分散注意力。"
+            }
+          ]
+        },
+        {
+          "id": "beg-4-p2",
+          "sentences": [
+            {
+              "id": "beg-4-s4",
+              "en": "A blank paper page never sends alerts or asks for my attention.",
+              "cn": "空白的纸页永远不会弹出提醒，也不会抢夺我的注意力。"
+            },
+            {
+              "id": "beg-4-s5",
+              "en": "Every morning, I write down just three important tasks I want to finish before evening.",
+              "cn": "每天早上，我只写下三件希望在傍晚前完成的重要任务。"
+            },
+            {
+              "id": "beg-4-s6",
+              "en": "Drawing a line through a finished task with a real pen feels surprisingly satisfying.",
+              "cn": "用真正的笔把完成的事划掉，这种感觉意外地让人满足。"
+            },
+            {
+              "id": "beg-4-s7",
+              "en": "Writing by hand slows my thoughts down just enough to help me remember what truly matters.",
+              "cn": "手写刚好能让我的思绪慢下来，帮我记住真正重要的事情。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "beg-4-q1",
+          "type": "detail",
+          "question": "Where does the writer usually keep the paper notebook?",
+          "options": ["On an office shelf", "Inside a coat pocket", "Under a computer keyboard", "Inside a car glove box"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-4-s2",
+          "explanationCn": "第二句提到它能轻松装进外套口袋（fits easily inside my coat pocket）。"
+        },
+        {
+          "id": "beg-4-q2",
+          "type": "detail",
+          "question": "What often happens when the writer uses a phone app for notes?",
+          "options": ["The app deletes old notes", "The battery dies right away", "Messages and news distract the writer", "Typing is too slow"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "beg-4-s3",
+          "explanationCn": "第三句指出用手机记事时常被消息和新闻分心（get distracted by messages and news）。"
+        },
+        {
+          "id": "beg-4-q3",
+          "type": "detail",
+          "question": "How many important tasks does the writer list each morning?",
+          "options": ["One", "Three", "Five", "Ten"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-4-s5",
+          "explanationCn": "第五句明确提到每天早上只写三件重要任务（just three important tasks）。"
+        },
+        {
+          "id": "beg-4-q4",
+          "type": "paraphrase",
+          "question": "Which phrase best matches 'Drawing a line through a finished task'?",
+          "options": ["Crossing off a completed item", "Copying a task onto a new page", "Highlighting an urgent deadline", "Erasing a mistake with a pencil"],
+          "answerIndex": 0,
+          "evidenceSentenceId": "beg-4-s6",
+          "explanationCn": "draw a line through sth. 与 cross off（划掉已完成项）意思完全一致。"
+        },
+        {
+          "id": "beg-4-q5",
+          "type": "main",
+          "question": "What is the main reason the writer prefers a paper notebook?",
+          "options": ["Paper notebooks are trendy among friends", "It keeps focus clear and helps memory without digital distractions", "Phones cannot store daily to-do lists", "Pens are cheaper than tablets"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-4-s7",
+          "explanationCn": "全文围绕纸质笔记无弹窗干扰、能放慢思绪并帮助记忆的核心优势展开。"
+        }
+      ]
+    },
+    {
+      "id": "beg-5",
+      "orderIndex": 5,
+      "title": "Cooking Simple Dinner for Old Friends",
+      "titleCn": "为老朋友做一顿简单的晚餐",
+      "articleStyle": "passage",
+      "topicTag": "友情生活",
+      "wordCount": 158,
+      "summaryCn": "作者记录自己第一次不再追求昂贵餐厅，而是亲手做一顿简单家常晚餐招待两位老友的愉快体验。",
+      "paragraphs": [
+        {
+          "id": "beg-5-p1",
+          "sentences": [
+            {
+              "id": "beg-5-s1",
+              "en": "In the past, whenever my college friends visited town, we always booked a noisy restaurant downtown.",
+              "cn": "以前，每当大学朋友来城里看我，我们总会去市中心订一家热闹吵闹的餐厅。"
+            },
+            {
+              "id": "beg-5-s2",
+              "en": "We spent a lot of money, and we often had to shout just to hear each other.",
+              "cn": "我们花了不少钱，而且常常得大声喊才能听清彼此说话。"
+            },
+            {
+              "id": "beg-5-s3",
+              "en": "Last Friday, I decided to try something simpler and invited two old friends to my apartment.",
+              "cn": "上周五，我决定换个更简单的方式，邀请两位老朋友来我公寓吃饭。"
+            }
+          ]
+        },
+        {
+          "id": "beg-5-p2",
+          "sentences": [
+            {
+              "id": "beg-5-s4",
+              "en": "I did not cook anything fancy—only tomato noodle soup, roasted vegetables, and warm garlic bread.",
+              "cn": "我没做什么花哨的菜——只有番茄面汤、烤蔬菜和热乎乎的蒜香面包。"
+            },
+            {
+              "id": "beg-5-s5",
+              "en": "My friends arrived early and helped chop carrots while we played soft music in the kitchen.",
+              "cn": "朋友们早早就到了，厨房里放着轻音乐，他们还一起帮忙切胡萝卜。"
+            },
+            {
+              "id": "beg-5-s6",
+              "en": "After dinner, we sat around the small table for three hours sharing stories and laughing.",
+              "cn": "晚饭后，我们围着小餐桌聊了三个小时，分享各自的故事，笑个不停。"
+            },
+            {
+              "id": "beg-5-s7",
+              "en": "I realized that good company matters far more than an expensive menu.",
+              "cn": "我意识到，好朋友的陪伴远比昂贵的菜单重要得多。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "beg-5-q1",
+          "type": "detail",
+          "question": "What was the problem with meeting at downtown restaurants in the past?",
+          "options": ["The food arrived cold", "They were expensive and noisy", "They closed too early", "They had no seats for three people"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-5-s2",
+          "explanationCn": "第 1–2 句说明市中心餐厅又吵又贵，聊天还要大声喊。"
+        },
+        {
+          "id": "beg-5-q2",
+          "type": "detail",
+          "question": "Which dish was NOT part of the writer's homemade dinner?",
+          "options": ["Tomato noodle soup", "Roasted vegetables", "Warm garlic bread", "Fried chicken wings"],
+          "answerIndex": 3,
+          "evidenceSentenceId": "beg-5-s4",
+          "explanationCn": "第四句列出的菜品只有番茄面汤、烤蔬菜和蒜香面包，没有炸鸡翅。"
+        },
+        {
+          "id": "beg-5-q3",
+          "type": "detail",
+          "question": "How did the friends help in the kitchen?",
+          "options": ["They washed all the dishes first", "They chopped carrots together", "They baked a birthday cake", "They brought takeaway food"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-5-s5",
+          "explanationCn": "第五句提到他们早到并帮忙切胡萝卜（helped chop carrots）。"
+        },
+        {
+          "id": "beg-5-q4",
+          "type": "vocab",
+          "question": "In the last sentence, what does 'company' mean?",
+          "options": ["A business office", "Spending time with people", "A cooking tool", "A restaurant bill"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-5-s7",
+          "explanationCn": "good company 是地道表达，指「投缘的伙伴、愉快的陪伴」，并非指商业公司。"
+        },
+        {
+          "id": "beg-5-q5",
+          "type": "inference",
+          "question": "What will the writer probably do next time old friends visit?",
+          "options": ["Invite them home for a cozy meal again", "Book an even bigger restaurant", "Avoid cooking because it takes too long", "Meet only for twenty minutes"],
+          "answerIndex": 0,
+          "evidenceSentenceId": "beg-5-s7",
+          "explanationCn": "作者高度肯定这次在家做简餐的温馨体验，下次大概率还会选择居家聚餐。"
+        }
+      ]
+    },
+    {
+      "id": "beg-6",
+      "orderIndex": 6,
+      "title": "Checking Into a Small Seaside Hotel",
+      "titleCn": "海边小旅馆办理入住（双人对话）",
+      "articleStyle": "dialogue",
+      "topicTag": "旅行对话",
+      "wordCount": 150,
+      "summaryCn": "旅客 Maya 与海边旅馆前台 Leo 的自然入住对话，涵盖房间升级、早餐时间与海滩路线指引。",
+      "speakers": [
+        { "name": "Leo", "roleCn": "旅馆前台", "gender": "male", "accent": "uk" },
+        { "name": "Maya", "roleCn": "入住旅客", "gender": "female", "accent": "us" }
+      ],
+      "paragraphs": [
+        {
+          "id": "beg-6-p1",
+          "sentences": [
+            {
+              "id": "beg-6-s1",
+              "speaker": "Leo",
+              "en": "Good afternoon! Welcome to Blue Harbor Inn. How can I help you today?",
+              "cn": "下午好！欢迎来到蓝港旅馆。今天有什么可以帮您？"
+            },
+            {
+              "id": "beg-6-s2",
+              "speaker": "Maya",
+              "en": "Hi, I have a reservation under Maya Lin for two nights.",
+              "cn": "你好，我用 Maya Lin 的名字预订了两晚房间。"
+            },
+            {
+              "id": "beg-6-s3",
+              "speaker": "Leo",
+              "en": "Let me check. Yes, here it is! We actually have a quiet sea-view room free on the third floor.",
+              "cn": "我查一下。对，找到了！三楼刚好有一间安静的海景房空着。"
+            },
+            {
+              "id": "beg-6-s4",
+              "speaker": "Maya",
+              "en": "Oh, does that cost extra?",
+              "cn": "哦，那需要额外加钱吗？"
+            },
+            {
+              "id": "beg-6-s5",
+              "speaker": "Leo",
+              "en": "Not at all—it is a free upgrade because it is a quiet weekday.",
+              "cn": "完全不用——今天工作日比较清闲，免费为您升级。"
+            }
+          ]
+        },
+        {
+          "id": "beg-6-p2",
+          "sentences": [
+            {
+              "id": "beg-6-s6",
+              "speaker": "Maya",
+              "en": "That is wonderful, thank you! What time is breakfast served?",
+              "cn": "太棒了，谢谢你！请问早餐几点供应？"
+            },
+            {
+              "id": "beg-6-s7",
+              "speaker": "Leo",
+              "en": "From seven thirty to ten every morning in the garden room downstairs.",
+              "cn": "每天早上七点半到十点，在楼下的花园餐厅。"
+            },
+            {
+              "id": "beg-6-s8",
+              "speaker": "Maya",
+              "en": "Great. And is the beach far from here?",
+              "cn": "太好了。请问海滩离这里远吗？"
+            },
+            {
+              "id": "beg-6-s9",
+              "speaker": "Leo",
+              "en": "Just turn left outside the main gate and walk for five minutes. Here is your room key, room 304.",
+              "cn": "出大门左转走五分钟就到。这是您的房卡，304 房间。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "beg-6-q1",
+          "type": "detail",
+          "question": "How many nights did Maya book at Blue Harbor Inn?",
+          "options": ["One night", "Two nights", "Three nights", "Four nights"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-6-s2",
+          "explanationCn": "第二句 Maya 说自己预订了两晚（for two nights）。"
+        },
+        {
+          "id": "beg-6-q2",
+          "type": "detail",
+          "question": "Why does Leo offer Maya a free sea-view room?",
+          "options": ["Her original room was being repaired", "She is a hotel member", "It is a quiet weekday", "She paid in advance online"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "beg-6-s5",
+          "explanationCn": "第五句 Leo 解释因为是清闲的工作日（because it is a quiet weekday），所以免费升级。"
+        },
+        {
+          "id": "beg-6-q3",
+          "type": "detail",
+          "question": "Where is breakfast served each morning?",
+          "options": ["On the third floor", "In the garden room downstairs", "Right on the beach", "Inside the guest rooms"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-6-s7",
+          "explanationCn": "第七句明确说明早餐在楼下的花园餐厅（in the garden room downstairs）。"
+        },
+        {
+          "id": "beg-6-q4",
+          "type": "detail",
+          "question": "How can Maya walk to the beach from the hotel?",
+          "options": ["Turn right and walk ten minutes", "Take a shuttle bus for five minutes", "Turn left outside the gate and walk five minutes", "Walk straight across the garden"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "beg-6-s9",
+          "explanationCn": "第九句指示出大门左转步行五分钟（turn left outside the main gate and walk for five minutes）。"
+        },
+        {
+          "id": "beg-6-q5",
+          "type": "paraphrase",
+          "question": "What does 'Not at all' mean in Leo's reply to 'does that cost extra?'",
+          "options": ["You must pay a small fee", "No, there is no extra charge", "Only breakfast costs extra", "Maybe later tonight"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "beg-6-s5",
+          "explanationCn": "面对是否加钱的提问，Not at all 表示「完全不用、没有任何额外费用」。"
+        }
+      ]
+    }
+  ]
+}

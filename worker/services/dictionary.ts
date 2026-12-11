@@ -54,12 +54,32 @@ export async function lookupWord(wordRaw: string, db: D1Database): Promise<DictE
     examples.push({ en: localRow.example_en, cn: localRow.example_cn || '' });
   }
 
-  // Parallel fetch: Free Dictionary API + Youdao Suggest (for Chinese glosses)
+  // Check Cloudflare Edge Cache for external dictionary payload (always merge fresh local inVocabBook!)
+  const edgeCache =
+    typeof caches !== 'undefined' && 'default' in caches
+      ? (caches as unknown as { default: Cache }).default
+      : null;
+  const cacheReq = new Request(`https://dict-cache.local/__dict?w=${encodeURIComponent(word)}`);
+  if (edgeCache) {
+    try {
+      const cachedResp = await edgeCache.match(cacheReq);
+      if (cachedResp) {
+        const cachedData = (await cachedResp.json()) as DictEntryResult;
+        return { ...cachedData, inVocabBook: Boolean(favRow) };
+      }
+    } catch {
+      // ignore local dev cache API limitations
+    }
+  }
+
+  // Parallel fetch: Free Dictionary API + Youdao Suggest (with 6s timeout so Worker never hangs)
   const [freeDictRes, youdaoRes] = await Promise.allSettled([
-    fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`),
+    fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`, {
+      signal: AbortSignal.timeout(6000),
+    }),
     fetch(
       `https://dict.youdao.com/suggest?num=6&ver=3.0&doctype=json&cache=false&le=en&q=${encodeURIComponent(word)}`,
-      { headers: { 'User-Agent': 'Mozilla/5.0' } }
+      { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(6000) }
     ),
   ]);
 
@@ -143,7 +163,7 @@ export async function lookupWord(wordRaw: string, db: D1Database): Promise<DictE
     meaningCn = definitions[0].en;
   }
 
-  return {
+  const result: DictEntryResult = {
     word,
     ipaUs: ipaUs || `/${word}/`,
     ipaUk: ipaUk || ipaUs || `/${word}/`,
@@ -154,4 +174,19 @@ export async function lookupWord(wordRaw: string, db: D1Database): Promise<DictE
     phrases: phrases.slice(0, 6),
     inVocabBook: Boolean(favRow),
   };
+
+  if (edgeCache && definitions.length > 0) {
+    try {
+      await edgeCache.put(
+        cacheReq,
+        new Response(JSON.stringify(result), {
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' },
+        })
+      );
+    } catch {
+      // ignore local dev cache API limitations
+    }
+  }
+
+  return result;
 }

@@ -13,17 +13,11 @@ import {
   Target,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { formatTimer } from '../lib/format';
 import type { VocabSessionsResponse } from '../types';
 
 interface VocabRecordViewProps {
   onBack: () => void;
-}
-
-function formatDuration(sec: number): string {
-  const s = Math.max(0, Math.round(sec));
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
 function formatDateTime(iso: string): string {
@@ -61,23 +55,25 @@ export const VocabRecordView: React.FC<VocabRecordViewProps> = ({ onBack }) => {
 
   return (
     <div className="space-y-6 pb-8">
-      {/* Top Header Bar (1:1 VocabRecord) */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      {/* Pinned Sticky Top Header Bar */}
+      <div className="sticky-detail-bar sticky -top-4 sm:-top-6 md:-top-7 z-20 -mx-4 sm:-mx-6 md:-mx-7 -mt-4 sm:-mt-6 md:-mt-7 px-4 sm:px-6 md:px-7 py-2.5 flex flex-wrap items-center justify-between gap-3 backdrop-blur-md border-b">
+        <div className="flex items-center gap-3 min-w-0">
           <button
+            type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 transition cursor-pointer"
+            aria-label="返回单词大厅"
+            className="inline-flex h-8 w-8 md:h-auto md:w-auto items-center justify-center md:justify-start gap-1.5 rounded-xl border border-slate-200 bg-white md:px-3.5 md:py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 transition cursor-pointer shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            返回单词大厅
+            <span className="hidden md:inline">返回单词大厅</span>
           </button>
-          <div>
-            <h1 className="text-xl font-extrabold text-slate-900">单词学习记录</h1>
-            <p className="text-xs text-slate-500">追踪每一次背词会话的正确率、连击与投入时长</p>
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-xl font-extrabold text-slate-900 truncate">单词学习记录</h1>
+            <p className="hidden sm:block text-xs text-slate-500">追踪每一次背词会话的正确率、连击与投入时长</p>
           </div>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3.5 py-1.5 text-xs font-bold text-blue-600 border border-blue-100">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-600 border border-blue-100 shrink-0">
           <History className="h-3.5 w-3.5" />
           累计记录 {summary.totalSessions} 次会话
         </span>
@@ -182,7 +178,7 @@ export const VocabRecordView: React.FC<VocabRecordViewProps> = ({ onBack }) => {
                         <span>{formatDateTime(s.createdAt)}</span>
                         <span className="inline-flex items-center gap-1">
                           <Clock className="h-3 w-3" />
-                          {formatDuration(s.durationSeconds)}
+                          {formatTimer(s.durationSeconds)}
                         </span>
                       </div>
                     </div>

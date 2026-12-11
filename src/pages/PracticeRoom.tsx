@@ -3,7 +3,6 @@ import confetti from 'canvas-confetti';
 import {
   AlignLeft,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -12,23 +11,29 @@ import {
   EyeOff,
   Grid,
   Headphones,
-  Keyboard,
+  Lightbulb,
+  Loader2,
   LogOut,
   Maximize2,
   Mic,
   Minimize2,
   Play,
-  Puzzle,
   RotateCcw,
   Settings,
+  SkipForward,
   Square,
   Star,
   Volume2,
 } from 'lucide-react';
+import { CollapsibleRoomHeader } from '../components/CollapsibleRoomHeader';
 import { IdleReminderModal } from '../components/IdleReminderModal';
-import { SettingsModal } from '../components/SettingsModal';
+import { RoomModeSwitcher } from '../components/RoomModeSwitcher';
 import { WordDetailPopover, type WordPopoverData } from '../components/WordDetailPopover';
+import { useFullscreen } from '../hooks/useFullscreen';
+import { useMobileRoomViewport } from '../hooks/useMobileRoomViewport';
 import { api } from '../lib/api';
+import { extractAllowedPracticeModes, SENTENCE_ROOM_MODES } from '../lib/courseTaxonomy';
+import { formatPlatformShortcut, formatTimer } from '../lib/format';
 import { saveCourseLastPos } from '../lib/lastStudyPosition';
 import {
   extractTargetWords,
@@ -44,10 +49,10 @@ import {
   playSpeechText,
   prefetchSpeech,
   stopCurrentSpeech,
+  warmActiveTtsIfNeeded,
   type SpeakingEvalResult,
 } from '../lib/speech';
 import type {
-  AIProviderPreset,
   AppSettingsData,
   PracticeMode,
   PracticeSentence,
@@ -58,45 +63,65 @@ import type {
 interface PracticeRoomProps {
   session: PracticeSessionResponse;
   settings: AppSettingsData;
-  aiPresets: AIProviderPreset[];
-  cloudflareAiBound: boolean;
   isReviewSession?: boolean;
-  onUpdateSettings: (patch: Partial<AppSettingsData>) => Promise<void>;
+  settingsOpen?: boolean;
+  onOpenSettings: () => void;
   onExit: () => void;
   onNextLesson?: (lessonId: string) => void;
   onJumpDictionary?: (word: string) => void;
 }
 
-const MODE_OPTIONS: Array<{
-  id: PracticeMode;
-  label: string;
-  desc: string;
-  icon: React.ReactNode;
-}> = [
-  { id: 'dictation', label: '听写', desc: '看中文 + 听音逐词输入', icon: <Keyboard className="h-3.5 w-3.5" /> },
-  { id: 'blind', label: '盲听', desc: '隐藏中文纯听音默写', icon: <Headphones className="h-3.5 w-3.5" /> },
-  { id: 'shadow', label: '跟打', desc: '下划线显示半透明英文引导', icon: <AlignLeft className="h-3.5 w-3.5" /> },
-  { id: 'puzzle', label: '拼图', desc: '点击乱序单词卡片组成句子', icon: <Puzzle className="h-3.5 w-3.5" /> },
-  { id: 'speaking', label: '口语', desc: '展示整句直接麦克风跟读打分', icon: <Mic className="h-3.5 w-3.5" /> },
-];
-
 type WordStatus = 'neutral' | 'correct' | 'wrong';
+
+interface PracticeQueueItem {
+  queueKey: string;
+  sentence: PracticeSentence;
+  isRetry?: boolean;
+  retryAttempt?: number;
+  originalIndex: number;
+}
+
+function buildInitialPracticeQueue(items: PracticeSentence[]): PracticeQueueItem[] {
+  return items.map((sentence, idx) => ({
+    queueKey: `${sentence.id}-orig-${idx}`,
+    sentence,
+    originalIndex: idx,
+  }));
+}
 
 export const PracticeRoom: React.FC<PracticeRoomProps> = ({
   session,
   settings,
-  aiPresets,
-  cloudflareAiBound,
   isReviewSession = false,
-  onUpdateSettings,
+  settingsOpen = false,
+  onOpenSettings,
   onExit,
   onNextLesson,
   onJumpDictionary,
 }) => {
-  const [sentences, setSentences] = useState<PracticeSentence[]>(session.sentences);
+  const allowedModes = useMemo(
+    () =>
+      extractAllowedPracticeModes(
+        session.lesson.contentTypes?.length ? session.lesson.contentTypes : ['sentence'],
+        session.lesson.roomModes?.length ? session.lesson.roomModes : SENTENCE_ROOM_MODES
+      ),
+    [session.lesson.contentTypes, session.lesson.roomModes]
+  );
+
+  const [queue, setQueue] = useState<PracticeQueueItem[]>(() =>
+    buildInitialPracticeQueue(session.sentences)
+  );
   const [currentIndex, setCurrentIndex] = useState<number>(session.startIndex || 0);
-  const [mode, setMode] = useState<PracticeMode>('dictation');
-  const [modeDropdownOpen, setModeDropdownOpen] = useState(false);
+  const [mode, setMode] = useState<PracticeMode>(() => allowedModes[0] || 'dictation');
+  const retrySeqRef = useRef<number>(1);
+  const [hadWrongThisTry, setHadWrongThisTry] = useState(false);
+  const hadWrongThisTryRef = useRef(false);
+
+  useEffect(() => {
+    if (!allowedModes.includes(mode)) {
+      setMode(allowedModes[0] || 'dictation');
+    }
+  }, [allowedModes, mode]);
 
   // Practice phase: 'input' (typing/puzzle) | 'review' (dual view answer analysis) | 'completed' (lesson summary)
   const [phase, setPhase] = useState<'input' | 'review' | 'completed'>('input');
@@ -119,16 +144,31 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
   // Audio & UI state
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
+  const {
+    isMobile,
+    navCollapsed,
+    toggleNav,
+    handleMainScroll,
+    roomStyle,
+  } = useMobileRoomViewport();
   const [wordPopover, setWordPopover] = useState<WordPopoverData | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [sessionCompletedCount, setSessionCompletedCount] = useState(0);
   const [sessionMistakeCount, setSessionMistakeCount] = useState(0);
+  const [restartNonce, setRestartNonce] = useState(0);
+  const [focusedWordIdx, setFocusedWordIdx] = useState(0);
   const sentenceStartRef = useRef<number>(Date.now());
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const pendingPingSecRef = useRef<number>(0);
+  const autoNextTimerRef = useRef<number | null>(null);
+  const correctPlayTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   // Speaking evaluation state
   const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribingSpeaking, setIsTranscribingSpeaking] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
   const [speakingResult, setSpeakingResult] = useState<SpeakingEvalResult | null>(null);
   const recognitionRef = useRef<unknown>(null);
@@ -136,8 +176,28 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
   const audioChunksRef = useRef<Blob[]>([]);
   const recordedUrlRef = useRef<string | null>(null);
 
-  const currentSentence = sentences[currentIndex];
-  const nextSentence = sentences[currentIndex + 1] || null;
+  const canUseCloudStt = useMemo(() => {
+    const provider = settings.aiProvider || 'builtin-free';
+    const hasAiKey = Boolean(settings.secretMeta?.aiApiKey || settings.aiApiKey?.trim());
+    const hasOpenaiKey = Boolean(
+      settings.secretMeta?.openaiTtsKey || settings.openaiTtsKey?.trim()
+    );
+    return (
+      ((provider === 'groq-free' || provider === 'siliconflow-free' || provider === 'custom') &&
+        hasAiKey) ||
+      hasOpenaiKey
+    );
+  }, [
+    settings.aiProvider,
+    settings.aiApiKey,
+    settings.openaiTtsKey,
+    settings.secretMeta?.aiApiKey,
+    settings.secretMeta?.openaiTtsKey,
+  ]);
+
+  const currentQueueItem = queue[currentIndex];
+  const currentSentence = currentQueueItem?.sentence;
+  const nextSentence = queue[currentIndex + 1]?.sentence || null;
   const targetWords = useMemo(
     () => (currentSentence ? extractTargetWords(currentSentence.originalText) : []),
     [currentSentence]
@@ -147,25 +207,42 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
 
   // Persist exact last-practiced lesson & sentence index for CourseDetailPage「继续学习：第 X 章 第 Y 句」
   useEffect(() => {
-    if (isReviewSession || !session.lesson.courseId || !session.lesson.id) return;
+    if (isReviewSession || !session.lesson.courseId || !session.lesson.id || !currentQueueItem) {
+      return;
+    }
     saveCourseLastPos(session.lesson.courseId, {
       lessonId: session.lesson.id,
       lessonOrderIndex: session.lesson.orderIndex,
-      sentenceIndex: currentIndex,
+      sentenceIndex: currentQueueItem.originalIndex,
     });
   }, [
     isReviewSession,
     session.lesson.courseId,
     session.lesson.id,
     session.lesson.orderIndex,
-    currentIndex,
+    currentQueueItem,
   ]);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
-    setTimeout(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
       setToastMsg((prev) => (prev === msg ? null : prev));
+      toastTimerRef.current = null;
     }, 2400);
+  }, []);
+
+  const clearScheduledSentenceTimers = useCallback(() => {
+    if (autoNextTimerRef.current !== null) {
+      window.clearTimeout(autoNextTimerRef.current);
+      autoNextTimerRef.current = null;
+    }
+    if (correctPlayTimerRef.current !== null) {
+      window.clearTimeout(correctPlayTimerRef.current);
+      correctPlayTimerRef.current = null;
+    }
   }, []);
 
   // Play sentence audio helper
@@ -203,9 +280,10 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
     setIsRecording(false);
   }, []);
 
-  // Reset per-sentence state when sentence or mode changes
+  // Reset per-sentence state when sentence, mode, or restart changes
   useEffect(() => {
     if (!currentSentence) return;
+    clearScheduledSentenceTimers();
     stopSpeakingEvaluation();
     if (recordedUrlRef.current) {
       URL.revokeObjectURL(recordedUrlRef.current);
@@ -215,9 +293,12 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
     setLiveTranscript('');
     setConsecutiveFails(0);
     setRevealedByErrors(false);
+    setHadWrongThisTry(false);
+    hadWrongThisTryRef.current = false;
     setShowHintOverlay(false);
     setShakeIdxSet(new Set());
     setPuzzleError(false);
+    setFocusedWordIdx(0);
     sentenceStartRef.current = Date.now();
 
     const words = extractTargetWords(currentSentence.originalText);
@@ -245,23 +326,24 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
     }
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentIndex, mode]);
+  }, [currentIndex, currentQueueItem?.queueKey, mode, restartNonce]);
 
-  // Prefetch next 2 sentences' audio cleanly
+  // Warm up remote GPU TTS container & prefetch next 3 sentences cleanly
   useEffect(() => {
-    if (sentences[currentIndex + 1]) {
-      prefetchSpeech(sentences[currentIndex + 1].originalText, settings.accent);
+    warmActiveTtsIfNeeded();
+    for (let offset = 1; offset <= 3; offset++) {
+      const next = queue[currentIndex + offset]?.sentence;
+      if (next?.originalText) {
+        prefetchSpeech(next.originalText, settings.accent);
+      }
     }
-    if (sentences[currentIndex + 2]) {
-      prefetchSpeech(sentences[currentIndex + 2].originalText, settings.accent);
-    }
-  }, [currentIndex, sentences, settings.accent]);
+  }, [currentIndex, queue, settings.accent]);
 
   // Focus first word input when entering input phase
   useEffect(() => {
     if (phase === 'input' && (mode === 'dictation' || mode === 'blind' || mode === 'shadow')) {
       const t = setTimeout(() => {
-        inputRefs.current[0]?.focus();
+        inputRefs.current[0]?.focus({ preventScroll: true });
       }, 60);
       return () => clearTimeout(t);
     }
@@ -286,74 +368,117 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
     };
   }, [idlePaused]);
 
-  // Session timer & periodic D1 study duration ping (stops immediately on lesson completion & pauses cleanly while idle!)
+  // Session timer & periodic D1 study duration ping (decoupled from `phase` so answering never resets timer or cuts off speech!)
   useEffect(() => {
-    if (phase === 'completed') return undefined;
-    const timer = setInterval(() => {
-      if (idlePaused || document.visibilityState === 'hidden') return;
+    const flushPending = (keepalive = false) => {
+      const sec = pendingPingSecRef.current;
+      if (sec <= 0) return;
+      pendingPingSecRef.current = 0;
+      void api.pingStudyDuration(sec, session.lesson.courseId, undefined, { keepalive });
+    };
+
+    const timer = window.setInterval(() => {
+      if (phaseRef.current === 'completed' || idlePaused || document.visibilityState === 'hidden') return;
       if (idleReminderEnabled && Date.now() - lastActivityRef.current >= idleReminderMinutes * 60 * 1000) {
+        flushPending(false);
         setIdlePaused(true);
         return;
       }
       setElapsedSeconds((s) => s + 1);
+      pendingPingSecRef.current += 1;
+      if (pendingPingSecRef.current >= 20) {
+        flushPending(false);
+      }
     }, 1000);
-    const pingTimer = setInterval(() => {
-      if (idlePaused || document.visibilityState === 'hidden') return;
-      void api.pingStudyDuration(20, session.lesson.courseId);
-    }, 20000);
+
+    const onPageHide = () => flushPending(true);
+    window.addEventListener('pagehide', onPageHide);
+
     return () => {
-      clearInterval(timer);
-      clearInterval(pingTimer);
-      stopCurrentSpeech();
+      window.clearInterval(timer);
+      window.removeEventListener('pagehide', onPageHide);
+      flushPending(true);
     };
-  }, [phase, session.lesson.courseId, idlePaused, idleReminderEnabled, idleReminderMinutes]);
+  }, [session.lesson.courseId, idlePaused, idleReminderEnabled, idleReminderMinutes]);
 
+  // Stop speech & scheduled timers only when PracticeRoom unmounts
   useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', onFs);
-    return () => document.removeEventListener('fullscreenchange', onFs);
-  }, []);
-
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      void document.documentElement.requestFullscreen?.();
-    } else {
-      void document.exitFullscreen?.();
-    }
-  };
+    return () => {
+      clearScheduledSentenceTimers();
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      stopCurrentSpeech();
+      stopSpeakingEvaluation();
+    };
+  }, [clearScheduledSentenceTimers, stopSpeakingEvaluation]);
 
   const handleToggleFavorite = useCallback(async () => {
     if (!currentSentence) return;
     try {
       const res = await api.toggleFavoriteSentence(currentSentence.id);
-      setSentences((prev) =>
-        prev.map((s, idx) => (idx === currentIndex ? { ...s, isFavorite: res.isFavorite } : s))
+      setQueue((prev) =>
+        prev.map((item) =>
+          item.sentence.id === currentSentence.id
+            ? { ...item, sentence: { ...item.sentence, isFavorite: res.isFavorite } }
+            : item
+        )
       );
       showToast(res.isFavorite ? '★ 已收藏到收藏句子' : '已取消收藏');
     } catch {
       showToast('收藏操作失败');
     }
-  }, [currentSentence, currentIndex, showToast]);
+  }, [currentSentence, showToast]);
 
   const goToIndex = useCallback(
     (nextIdx: number) => {
+      clearScheduledSentenceTimers();
       if (nextIdx < 0) return;
-      if (nextIdx >= sentences.length) {
+      if (nextIdx >= queue.length) {
         soundEngine.playCompleteLesson(settings.sfxVolume);
         setPhase('completed');
         return;
       }
       setCurrentIndex(nextIdx);
     },
-    [sentences.length, settings.sfxVolume]
+    [clearScheduledSentenceTimers, queue.length, settings.sfxVolume]
   );
 
+  // Schedule a retry copy strictly 3 sentences ahead (never adds to Mistake Book; repeats until 1-try pass!)
+  const scheduleRetryAfterThree = useCallback(() => {
+    if (!currentQueueItem || hadWrongThisTryRef.current) return;
+    hadWrongThisTryRef.current = true;
+    setHadWrongThisTry(true);
+    setSessionMistakeCount((m) => m + 1);
+    const nextAttempt = (currentQueueItem.retryAttempt || 0) + 1;
+    const retryItem: PracticeQueueItem = {
+      queueKey: `${currentQueueItem.sentence.id}-retry-${retrySeqRef.current++}`,
+      sentence: currentQueueItem.sentence,
+      isRetry: true,
+      retryAttempt: nextAttempt,
+      originalIndex: currentQueueItem.originalIndex,
+    };
+    setQueue((prev) => {
+      const copy = [...prev];
+      const insertAt = Math.min(copy.length, currentIndex + 4);
+      copy.splice(insertAt, 0, retryItem);
+      return copy;
+    });
+    showToast(
+      currentQueueItem.isRetry
+        ? `重练拼写仍有误，已再次放到后 3 句再试（第 ${nextAttempt} 次重练）`
+        : '拼写有误，已放到后 3 句再试（不加入错题本，直到一次拼对）'
+    );
+  }, [currentIndex, currentQueueItem, showToast]);
+
   const completeCurrentSentence = useCallback(() => {
-    if (!currentSentence) return;
-    const spentSec = Math.max(2, Math.round((Date.now() - sentenceStartRef.current) / 1000));
+    if (!currentSentence || !currentQueueItem) return;
+    clearScheduledSentenceTimers();
     soundEngine.playSuccess(settings.sfxVolume);
 
-    if (settings.showFireworks) {
+    const passedCleanly = !hadWrongThisTryRef.current;
+
+    if (passedCleanly && settings.showFireworks) {
       void confetti({
         particleCount: 42,
         spread: 68,
@@ -363,35 +488,51 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
       });
     }
 
-    setSessionCompletedCount((c) => c + 1);
-    setSentences((prev) =>
-      prev.map((s, idx) => (idx === currentIndex ? { ...s, completed: true } : s))
-    );
+    if (passedCleanly) {
+      setSessionCompletedCount((c) => c + 1);
+      setQueue((prev) =>
+        prev.map((item) =>
+          item.sentence.id === currentSentence.id
+            ? { ...item, sentence: { ...item.sentence, completed: true } }
+            : item
+        )
+      );
 
-    void api.recordSentenceProgress({
-      sentenceId: currentSentence.id,
-      lessonId: currentSentence.lessonId,
-      courseId: currentSentence.courseId,
-      completed: true,
-      durationSeconds: spentSec,
-      markMasteredIfReview: isReviewSession,
-    });
+      // durationSeconds is recorded solely via pingStudyDuration to prevent double-counting
+      void api.recordSentenceProgress({
+        sentenceId: currentSentence.id,
+        lessonId: currentSentence.lessonId,
+        courseId: currentSentence.courseId,
+        completed: true,
+        durationSeconds: 0,
+        markMasteredIfReview: isReviewSession,
+      });
+
+      if (currentQueueItem.isRetry) {
+        showToast('✓ 重练一次拼对，成功过关！');
+      }
+    }
 
     setPhase('review');
     setShowHintOverlay(false);
 
     if (settings.correctPlayCount > 0) {
-      setTimeout(() => {
+      correctPlayTimerRef.current = window.setTimeout(() => {
+        correctPlayTimerRef.current = null;
         playCurrentSentenceAudio(settings.correctPlayCount);
       }, 240);
     }
 
     if (settings.autoNext) {
-      setTimeout(() => {
-        goToIndex(currentIndex + 1);
+      const targetNext = currentIndex + 1;
+      autoNextTimerRef.current = window.setTimeout(() => {
+        autoNextTimerRef.current = null;
+        goToIndex(targetNext);
       }, 2600);
     }
   }, [
+    clearScheduledSentenceTimers,
+    currentQueueItem,
     currentSentence,
     currentIndex,
     goToIndex,
@@ -401,7 +542,43 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
     settings.correctPlayCount,
     settings.sfxVolume,
     settings.showFireworks,
+    showToast,
   ]);
+
+  // Graded scaffold: reveal first 1–2 letters of the currently focused or first unfinished word
+  const handleFirstLetterHint = useCallback(() => {
+    if (phase !== 'input' || mode === 'puzzle' || targetWords.length === 0) return;
+    let idx = focusedWordIdx;
+    if (
+      idx < 0 ||
+      idx >= targetWords.length ||
+      isWordMatch(wordInputs[idx] || '', targetWords[idx], settings.ignoreApostrophe)
+    ) {
+      idx = targetWords.findIndex(
+        (w, i) => !isWordMatch(wordInputs[i] || '', w, settings.ignoreApostrophe)
+      );
+    }
+    if (idx === -1) return;
+    const expected = targetWords[idx];
+    const currentVal = (wordInputs[idx] || '').trim();
+    const revealLen = Math.min(expected.length, Math.max(1, currentVal.length + 1, expected.length >= 6 ? 2 : 1));
+    const nextHint = expected.slice(0, revealLen);
+    setWordInputs((prev) => {
+      const copy = [...prev];
+      copy[idx] = nextHint;
+      return copy;
+    });
+    setWordStatuses((prev) => {
+      const copy = [...prev];
+      copy[idx] = 'neutral';
+      return copy;
+    });
+    const el = inputRefs.current[idx];
+    if (el) {
+      el.focus({ preventScroll: true });
+      window.setTimeout(() => el.setSelectionRange(nextHint.length, nextHint.length), 10);
+    }
+  }, [focusedWordIdx, mode, phase, settings.ignoreApostrophe, targetWords, wordInputs]);
 
   const handleValidateSentence = useCallback(() => {
     if (!currentSentence) return;
@@ -431,27 +608,26 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
     setTimeout(() => {
       const el = inputRefs.current[firstWrong];
       if (el) {
-        el.focus();
+        el.focus({ preventScroll: true });
         el.select();
       }
     }, 30);
 
+    // Spelling mistake: DO NOT add to Mistake Book — schedule 3 sentences ahead until 1-try pass!
+    scheduleRetryAfterThree();
+
     if (nextFails >= settings.revealAfterErrors && !revealedByErrors) {
       setRevealedByErrors(true);
-      setSessionMistakeCount((m) => m + 1);
-      showToast(`连续 ${settings.revealAfterErrors} 次校验未通过，已显示完整句子并加入错题本，请对照重新输入`);
-      void api.recordSentenceProgress({
-        sentenceId: currentSentence.id,
-        lessonId: currentSentence.lessonId,
-        courseId: currentSentence.courseId,
-        mistakeTriggered: true,
-      });
+      showToast(
+        `连续 ${settings.revealAfterErrors} 次校验未通过，已显示完整句子（不加入错题本，已安排在后 3 句重练）`
+      );
     }
   }, [
     completeCurrentSentence,
     consecutiveFails,
     currentSentence,
     revealedByErrors,
+    scheduleRetryAfterThree,
     settings.ignoreApostrophe,
     settings.revealAfterErrors,
     settings.sfxVolume,
@@ -475,7 +651,7 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
       setWordInputs(nextInputs);
       setWordStatuses(nextStatuses);
       const focusTarget = Math.min(idx + parts.length - 1, targetWords.length - 1);
-      inputRefs.current[focusTarget]?.focus();
+      inputRefs.current[focusTarget]?.focus({ preventScroll: true });
       return;
     }
 
@@ -497,7 +673,7 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
       e.preventDefault();
       soundEngine.playKeystroke(settings.typingSfx, settings.sfxVolume, 'space');
       if (idx < targetWords.length - 1) {
-        inputRefs.current[idx + 1]?.focus();
+        inputRefs.current[idx + 1]?.focus({ preventScroll: true });
       }
       return;
     }
@@ -513,7 +689,7 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
       soundEngine.playKeystroke(settings.typingSfx, settings.sfxVolume, false);
       if ((wordInputs[idx] || '') === '' && idx > 0) {
         e.preventDefault();
-        inputRefs.current[idx - 1]?.focus();
+        inputRefs.current[idx - 1]?.focus({ preventScroll: true });
       }
       return;
     }
@@ -521,7 +697,7 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
     if (e.key === 'ArrowRight' && e.currentTarget.selectionStart === (wordInputs[idx] || '').length) {
       if (idx < targetWords.length - 1) {
         e.preventDefault();
-        inputRefs.current[idx + 1]?.focus();
+        inputRefs.current[idx + 1]?.focus({ preventScroll: true });
       }
       return;
     }
@@ -529,7 +705,7 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
     if (e.key === 'ArrowLeft' && e.currentTarget.selectionStart === 0) {
       if (idx > 0) {
         e.preventDefault();
-        inputRefs.current[idx - 1]?.focus();
+        inputRefs.current[idx - 1]?.focus({ preventScroll: true });
       }
       return;
     }
@@ -570,7 +746,7 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
   };
 
   const startOrStopSpeaking = useCallback(async () => {
-    if (!currentSentence) return;
+    if (!currentSentence || isTranscribingSpeaking) return;
     if (isRecording) {
       stopSpeakingEvaluation();
       return;
@@ -580,17 +756,192 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
     soundEngine.playSpeakBeep(settings.sfxVolume);
     setSpeakingResult(null);
     setLiveTranscript('');
-    setIsRecording(true);
     audioChunksRef.current = [];
 
+    const finishWithTranscript = (transcriptText: string, recUrl: string | null) => {
+      const evaluated = evaluateSpokenTranscript(currentSentence.originalText, transcriptText);
+      const passed = evaluated.score >= 60;
+      setSpeakingResult({
+        transcript: transcriptText,
+        score: evaluated.score,
+        wordResults: evaluated.wordResults,
+        recordingUrl: recUrl,
+      });
+      if (passed) {
+        soundEngine.playSuccess(settings.sfxVolume);
+        if (!currentSentence.completed) {
+          setSessionCompletedCount((c) => c + 1);
+          setQueue((prev) =>
+            prev.map((item) =>
+              item.sentence.id === currentSentence.id
+                ? { ...item, sentence: { ...item.sentence, completed: true } }
+                : item
+            )
+          );
+        }
+      }
+      void api.recordSentenceProgress({
+        sentenceId: currentSentence.id,
+        lessonId: currentSentence.lessonId,
+        courseId: currentSentence.courseId,
+        completed: passed,
+        speakingScore: evaluated.score,
+        durationSeconds: 0,
+        markMasteredIfReview: isReviewSession && passed,
+      });
+    };
+
+    // Priority 1: Cloud Whisper/SenseVoice STT (Groq / SiliconFlow / OpenAI — works reliably on mobile Chrome!)
+    if (
+      canUseCloudStt &&
+      typeof MediaRecorder !== 'undefined' &&
+      typeof navigator !== 'undefined' &&
+      navigator.mediaDevices?.getUserMedia
+    ) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true },
+        });
+        const candidates = [
+          { mime: 'audio/webm;codecs=opus', ext: 'webm' },
+          { mime: 'audio/webm', ext: 'webm' },
+          { mime: 'audio/mp4;codecs=mp4a.40.2', ext: 'mp4' },
+          { mime: 'audio/mp4', ext: 'mp4' },
+          { mime: 'audio/ogg;codecs=opus', ext: 'ogg' },
+        ];
+        const chosen =
+          typeof MediaRecorder.isTypeSupported === 'function'
+            ? candidates.find((c) => MediaRecorder.isTypeSupported(c.mime)) || { mime: '', ext: 'mp4' }
+            : { mime: '', ext: 'mp4' };
+        let recorder: MediaRecorder;
+        try {
+          recorder = chosen.mime
+            ? new MediaRecorder(stream, { mimeType: chosen.mime })
+            : new MediaRecorder(stream);
+        } catch {
+          recorder = new MediaRecorder(stream);
+        }
+        mediaRecorderRef.current = recorder;
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
+        };
+        recorder.onerror = () => {
+          stream.getTracks().forEach((t) => t.stop());
+          setIsRecording(false);
+          setSpeakingResult({
+            transcript: '',
+            score: 0,
+            wordResults: [],
+            recordingUrl: null,
+            error: '手机录音意外中断，请再试一次。',
+          });
+        };
+        recorder.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          setIsRecording(false);
+          const realMime =
+            recorder.mimeType || chosen.mime || audioChunksRef.current[0]?.type || 'audio/mp4';
+          const ext = realMime.includes('webm')
+            ? 'webm'
+            : realMime.includes('ogg')
+              ? 'ogg'
+              : 'mp4';
+          const blob = new Blob(audioChunksRef.current, { type: realMime });
+          if (blob.size < 300) {
+            setSpeakingResult({
+              transcript: '',
+              score: 0,
+              wordResults: [],
+              recordingUrl: null,
+              error: '录音时间太短，请清晰读完句子后再点击结束。',
+            });
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          if (recordedUrlRef.current) URL.revokeObjectURL(recordedUrlRef.current);
+          recordedUrlRef.current = url;
+
+          setIsTranscribingSpeaking(true);
+          try {
+            const res = await api.transcribeSpeakingAudio(blob, `practice.${ext}`);
+            if (res.ok && res.text) {
+              finishWithTranscript(res.text.trim(), url);
+            } else {
+              setSpeakingResult({
+                transcript: '',
+                score: 0,
+                wordResults: [],
+                recordingUrl: url,
+                error: res.error || '未能识别出清晰英文语音，请靠近麦克风后再试一次。',
+              });
+            }
+          } catch (err) {
+            setSpeakingResult({
+              transcript: '',
+              score: 0,
+              wordResults: [],
+              recordingUrl: url,
+              error: err instanceof Error ? `云端语音识别失败：${err.message}` : '云端语音识别失败，请重试。',
+            });
+          } finally {
+            setIsTranscribingSpeaking(false);
+          }
+        };
+        try {
+          recorder.start(250);
+        } catch {
+          recorder.start();
+        }
+        setIsRecording(true);
+        return;
+      } catch (err) {
+        setIsRecording(false);
+        const errName = err instanceof Error ? err.name : '';
+        setSpeakingResult({
+          transcript: '',
+          score: 0,
+          wordResults: [],
+          recordingUrl: null,
+          error:
+            errName === 'NotAllowedError'
+              ? '麦克风权限被拒绝，请在浏览器设置中允许麦克风访问后重试。'
+              : '无法开启麦克风录音，请检查系统麦克风权限。',
+        });
+        return;
+      }
+    }
+
+    // Fallback: Browser Web Speech API
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
     const SpeechRecCtor =
       (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
         .SpeechRecognition ||
       (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
 
+    if (/CriOS/i.test(ua) || !SpeechRecCtor) {
+      setIsRecording(false);
+      setSpeakingResult({
+        transcript: '',
+        score: 0,
+        wordResults: [],
+        recordingUrl: null,
+        error:
+          '当前浏览器不支持内置免费语音识别（iOS Chrome 也不支持），建议在设置中配置 Groq 免费 API Key 启用云端识别。',
+      });
+      return;
+    }
+
+    let recorderMime = '';
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const preferredMimes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+      recorderMime =
+        typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function'
+          ? preferredMimes.find((m) => MediaRecorder.isTypeSupported(m)) || ''
+          : '';
+      const recorder = recorderMime
+        ? new MediaRecorder(stream, { mimeType: recorderMime })
+        : new MediaRecorder(stream);
       mediaRecorderRef.current = recorder;
       recorder.ondataavailable = (ev) => {
         if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
@@ -598,34 +949,28 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
       recorder.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
         if (audioChunksRef.current.length > 0) {
-          const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+          const blobType = recorder.mimeType || recorderMime || 'audio/webm';
+          const blob = new Blob(audioChunksRef.current, { type: blobType });
           const url = URL.createObjectURL(blob);
           if (recordedUrlRef.current) URL.revokeObjectURL(recordedUrlRef.current);
           recordedUrlRef.current = url;
           setSpeakingResult((prev) => (prev ? { ...prev, recordingUrl: url } : prev));
         }
       };
-      recorder.start();
+      try {
+        recorder.start(250);
+      } catch {
+        recorder.start();
+      }
     } catch {
-      // Mic unavailable
-    }
-
-    if (!SpeechRecCtor) {
-      setIsRecording(false);
-      setSpeakingResult({
-        transcript: '',
-        score: 0,
-        wordResults: [],
-        recordingUrl: null,
-        error: '当前浏览器不支持内置语音识别，请使用 Chrome / Edge 体验实时口语打分。',
-      });
-      return;
+      // Mic recording unavailable; speech recognition may still prompt/handle error
     }
 
     const rec = new SpeechRecCtor() as {
       lang: string;
       continuous: boolean;
       interimResults: boolean;
+      onstart?: (() => void) | null;
       onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null;
       onerror: ((ev: { error: string }) => void) | null;
       onend: (() => void) | null;
@@ -637,6 +982,9 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
     rec.interimResults = true;
 
     let finalTranscript = '';
+    rec.onstart = () => {
+      setIsRecording(true);
+    };
     rec.onresult = (event) => {
       let combined = '';
       for (let i = 0; i < event.results.length; i++) {
@@ -657,9 +1005,11 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
         wordResults: [],
         recordingUrl: recordedUrlRef.current,
         error:
-          ev.error === 'not-allowed'
-            ? '麦克风权限被拒绝，请在浏览器地址栏允许麦克风访问'
-            : `语音识别中断 (${ev.error})，请再试一次`,
+          ev.error === 'not-allowed' || ev.error === 'service-not-allowed'
+            ? '麦克风权限或浏览器语音服务被拒绝，请在设置中允许麦克风或接入 Groq 云端识别'
+            : ev.error === 'network' || ev.error === 'aborted'
+              ? `Chrome 浏览器免费识别中断（${ev.error}，国内直连 Google 语音服务会断开），建议在设置中配置 Groq 云端识别`
+              : `语音识别中断 (${ev.error})，请再试一次`,
       });
     };
 
@@ -669,19 +1019,7 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
         mediaRecorderRef.current.stop();
       }
       if (finalTranscript) {
-        const evaluated = evaluateSpokenTranscript(currentSentence.originalText, finalTranscript);
-        setSpeakingResult({
-          transcript: finalTranscript,
-          score: evaluated.score,
-          wordResults: evaluated.wordResults,
-          recordingUrl: recordedUrlRef.current,
-        });
-        void api.recordSentenceProgress({
-          sentenceId: currentSentence.id,
-          lessonId: currentSentence.lessonId,
-          courseId: currentSentence.courseId,
-          speakingScore: evaluated.score,
-        });
+        finishWithTranscript(finalTranscript, recordedUrlRef.current);
       } else {
         setSpeakingResult((prev) =>
           prev?.error
@@ -704,8 +1042,12 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
       setIsRecording(false);
     }
   }, [
+    canUseCloudStt,
+    currentIndex,
     currentSentence,
     isRecording,
+    isReviewSession,
+    isTranscribingSpeaking,
     settings.accent,
     settings.sfxVolume,
     stopSpeakingEvaluation,
@@ -713,7 +1055,7 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
 
   useEffect(() => {
     const onGlobalKeyDown = (e: KeyboardEvent) => {
-      if (settingsOpen || wordPopover) return;
+      if (settingsOpen || wordPopover || idlePaused) return;
 
       if (matchesShortcut(e, settings.shortcuts.playAudio)) {
         e.preventDefault();
@@ -725,7 +1067,7 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
       if (matchesShortcut(e, settings.shortcuts.showAnswer)) {
         e.preventDefault();
         e.stopPropagation();
-        if (phase === 'input') {
+        if (mode !== 'speaking' && phase === 'input') {
           setShowHintOverlay((v) => !v);
         }
         return;
@@ -782,7 +1124,9 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
     currentIndex,
     goToIndex,
     handleToggleFavorite,
+    idlePaused,
     isReviewSession,
+    mode,
     onExit,
     onNextLesson,
     phase,
@@ -796,19 +1140,19 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
     wordPopover,
   ]);
 
-  const formatTimer = (sec: number) => {
-    const m = String(Math.floor(sec / 60)).padStart(2, '0');
-    const s = String(sec % 60).padStart(2, '0');
-    return `${m}:${s}`;
-  };
-
   const progressPct =
-    sentences.length > 0 ? Math.min(100, ((currentIndex + 1) / sentences.length) * 100) : 0;
+    queue.length > 0 ? Math.min(100, ((currentIndex + 1) / queue.length) * 100) : 0;
 
   if (!currentSentence) {
     return (
-      <div className="practice-dark-stage flex h-screen flex-col items-center justify-center p-6 text-center">
-        <p className="text-lg text-slate-300">当前复习列表中暂无句子</p>
+      <div
+        className={`flex h-dvh flex-col items-center justify-center p-6 text-center ${
+          isDark ? 'practice-dark-stage' : 'practice-light-stage'
+        }`}
+      >
+        <p className={`text-lg ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+          当前复习列表中暂无句子
+        </p>
         <button
           onClick={onExit}
           className="mt-4 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 cursor-pointer"
@@ -819,41 +1163,55 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
     );
   }
 
-  const activeModeObj = MODE_OPTIONS.find((m) => m.id === mode) || MODE_OPTIONS[0];
   const playKeys = formatShortcutLabel(settings.shortcuts.playAudio);
   const answerKeys = formatShortcutLabel(settings.shortcuts.showAnswer);
   const favKeys = formatShortcutLabel(settings.shortcuts.favorite);
 
   return (
     <div
-      className={`relative flex h-screen w-full flex-col overflow-hidden select-none transition-colors duration-300 ${
+      style={roomStyle}
+      className={`relative flex w-full flex-col overflow-hidden select-none transition-colors duration-300 ${
         isDark ? 'practice-dark-stage' : 'practice-light-stage'
       }`}
     >
       {/* Top 3px neon cyan progress bar */}
-      <div className="h-[3px] w-full bg-slate-800/70">
+      <div className={`h-[3px] w-full shrink-0 ${isDark ? 'bg-slate-800/70' : 'bg-slate-200'}`}>
         <div
           className="h-full bg-gradient-to-r from-cyan-400 via-sky-400 to-emerald-400 transition-all duration-300"
           style={{ width: `${progressPct}%` }}
         />
       </div>
 
-      {/* Top Cyber Header */}
+      {/* Animated Collapsible Top Cyber Header */}
+      <CollapsibleRoomHeader
+        collapsed={navCollapsed}
+        onToggle={toggleNav}
+        onBack={() => {
+          clearScheduledSentenceTimers();
+          stopCurrentSpeech();
+          stopSpeakingEvaluation();
+          onExit();
+        }}
+        backLabel="退出练习"
+        isLight={!isDark}
+      >
       <header
-        className={`relative z-20 flex h-[54px] items-center justify-between px-4 sm:px-6 border-b ${
+        className={`relative z-20 flex h-[52px] sm:h-[54px] items-center justify-between px-3 sm:px-6 border-b ${
           isDark
             ? 'border-white/5 bg-[#06070a]/90 text-slate-200'
-            : 'border-slate-200 bg-white/85 text-slate-800'
+            : 'border-slate-200 bg-white/90 text-slate-800'
         } backdrop-blur-md`}
       >
         <div className="flex min-w-0 items-center gap-3">
           <button
             onClick={() => {
+              clearScheduledSentenceTimers();
               stopCurrentSpeech();
               stopSpeakingEvaluation();
               onExit();
             }}
             title="退出练习"
+            aria-label="退出练习"
             className={`flex h-8 w-8 items-center justify-center rounded-lg transition cursor-pointer ${
               isDark
                 ? 'text-slate-400 hover:bg-white/10 hover:text-white'
@@ -863,16 +1221,30 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
             <LogOut className="h-4 w-4 rotate-180" />
           </button>
           <div className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
-            <span className="hidden md:inline truncate max-w-[200px] text-slate-400">
+            <span
+              className={`hidden md:inline truncate max-w-[200px] ${
+                isDark ? 'text-slate-400' : 'text-slate-500'
+              }`}
+            >
               {session.lesson.courseTitle}
             </span>
-            <ChevronRight className="hidden md:inline h-3.5 w-3.5 text-slate-600 shrink-0" />
-            <span className="truncate font-semibold text-cyan-400">{session.lesson.title}</span>
+            <ChevronRight
+              className={`hidden md:inline h-3.5 w-3.5 shrink-0 ${
+                isDark ? 'text-slate-600' : 'text-slate-400'
+              }`}
+            />
+            <span
+              className={`truncate font-semibold ${
+                isDark ? 'text-cyan-400' : 'text-blue-700'
+              }`}
+            >
+              {session.lesson.title}
+            </span>
           </div>
         </div>
 
-        {/* Center Floating Glass Shortcut Pill */}
-        {settings.showShortcutHints && (
+        {/* Center Floating Glass Shortcut Pill (Desktop only — hidden on mobile) */}
+        {!isMobile && settings.showShortcutHints && (
           <div
             className={`hidden lg:flex items-center gap-4 rounded-b-xl border border-t-0 px-4 py-1.5 text-xs ${
               isDark
@@ -882,12 +1254,20 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
           >
             <button
               onClick={() => playCurrentSentenceAudio(1)}
-              className="flex items-center gap-1.5 hover:text-cyan-300 transition cursor-pointer"
+              className={`flex items-center gap-1.5 transition cursor-pointer ${
+                isDark ? 'hover:text-cyan-300' : 'hover:text-blue-700'
+              }`}
             >
               {playKeys.map((k, i) => (
                 <React.Fragment key={i}>
-                  {i > 0 && <span className="text-slate-600">+</span>}
-                  <kbd className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-200 border border-slate-700">
+                  {i > 0 && <span className={isDark ? 'text-slate-600' : 'text-slate-400'}>+</span>}
+                  <kbd
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] border ${
+                      isDark
+                        ? 'bg-slate-800/90 text-slate-200 border-slate-700'
+                        : 'bg-white text-slate-700 border-slate-300 shadow-xs'
+                    }`}
+                  >
                     {k}
                   </kbd>
                 </React.Fragment>
@@ -895,29 +1275,47 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
               <span>播放语音</span>
             </button>
 
-            <button
-              onClick={() => phase === 'input' && setShowHintOverlay((v) => !v)}
-              className="flex items-center gap-1.5 hover:text-cyan-300 transition cursor-pointer"
-            >
-              {answerKeys.map((k, i) => (
-                <React.Fragment key={i}>
-                  {i > 0 && <span className="text-slate-600">+</span>}
-                  <kbd className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-200 border border-slate-700">
-                    {k}
-                  </kbd>
-                </React.Fragment>
-              ))}
-              <span>答案提示</span>
-            </button>
+            {mode !== 'speaking' && (
+              <button
+                onClick={() => phase === 'input' && setShowHintOverlay((v) => !v)}
+                className={`flex items-center gap-1.5 transition cursor-pointer ${
+                  isDark ? 'hover:text-cyan-300' : 'hover:text-blue-700'
+                }`}
+              >
+                {answerKeys.map((k, i) => (
+                  <React.Fragment key={i}>
+                    {i > 0 && <span className={isDark ? 'text-slate-600' : 'text-slate-400'}>+</span>}
+                    <kbd
+                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] border ${
+                        isDark
+                          ? 'bg-slate-800/90 text-slate-200 border-slate-700'
+                          : 'bg-white text-slate-700 border-slate-300 shadow-xs'
+                      }`}
+                    >
+                      {k}
+                    </kbd>
+                  </React.Fragment>
+                ))}
+                <span>答案提示</span>
+              </button>
+            )}
 
             <button
               onClick={() => void handleToggleFavorite()}
-              className="flex items-center gap-1.5 hover:text-amber-300 transition cursor-pointer"
+              className={`flex items-center gap-1.5 transition cursor-pointer ${
+                isDark ? 'hover:text-amber-300' : 'hover:text-amber-700'
+              }`}
             >
               {favKeys.map((k, i) => (
                 <React.Fragment key={i}>
-                  {i > 0 && <span className="text-slate-600">+</span>}
-                  <kbd className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-200 border border-slate-700">
+                  {i > 0 && <span className={isDark ? 'text-slate-600' : 'text-slate-400'}>+</span>}
+                  <kbd
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] border ${
+                      isDark
+                        ? 'bg-slate-800/90 text-slate-200 border-slate-700'
+                        : 'bg-white text-slate-700 border-slate-300 shadow-xs'
+                    }`}
+                  >
                     {k}
                   </kbd>
                 </React.Fragment>
@@ -929,117 +1327,171 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
 
         {/* Right Controls */}
         <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="relative">
-            <button
-              onClick={() => setModeDropdownOpen((v) => !v)}
-              className="flex items-center gap-1.5 rounded-lg border border-cyan-500/50 bg-cyan-500/10 px-2.5 py-1.5 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/20 transition cursor-pointer"
-            >
-              {activeModeObj.icon}
-              <span>{activeModeObj.label}</span>
-              <ChevronDown className="h-3.5 w-3.5 opacity-80" />
-            </button>
-            {modeDropdownOpen && (
-              <>
-                <div className="fixed inset-0 z-30" onClick={() => setModeDropdownOpen(false)} />
-                <div className="absolute right-0 top-10 z-40 w-52 animate-fade-up rounded-xl border border-slate-700 bg-[#0d1118] p-1.5 shadow-2xl">
-                  {MODE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      onClick={() => {
-                        setMode(opt.id);
-                        setModeDropdownOpen(false);
-                      }}
-                      className={`flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left transition cursor-pointer ${
-                        mode === opt.id
-                          ? 'bg-cyan-500/15 text-cyan-300'
-                          : 'text-slate-300 hover:bg-slate-800/90'
-                      }`}
-                    >
-                      <span className="mt-0.5">{opt.icon}</span>
-                      <div>
-                        <div className="text-xs font-semibold">{opt.label}</div>
-                        <div className="text-[10px] text-slate-500">{opt.desc}</div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
+          <RoomModeSwitcher
+            modes={allowedModes}
+            activeMode={mode}
+            onChange={(nextMode) => setMode(nextMode as PracticeMode)}
+            isLight={!isDark}
+          />
 
-          <div className="hidden sm:flex items-center gap-1.5 font-mono text-xs text-slate-300">
-            <Clock className="h-3.5 w-3.5 text-slate-400" />
+          <div
+            className={`hidden sm:flex items-center gap-1.5 font-mono text-xs ${
+              isDark ? 'text-slate-300' : 'text-slate-600'
+            }`}
+          >
+            <Clock className={`h-3.5 w-3.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
             <span>{formatTimer(elapsedSeconds)}</span>
           </div>
 
-          <div className="rounded-full border border-slate-700/80 bg-slate-900/90 px-2.5 py-1 font-mono text-xs font-semibold text-slate-200">
-            <span className="text-white">{currentIndex + 1}</span>
-            <span className="mx-1 text-slate-500">/</span>
-            <span className="text-slate-400">{sentences.length}</span>
+          <div
+            className={`rounded-full border px-2.5 py-1 font-mono text-xs font-semibold ${
+              isDark
+                ? 'border-slate-700/80 bg-slate-900/90 text-slate-200'
+                : 'border-slate-200 bg-slate-100 text-slate-700'
+            }`}
+          >
+            <span className={isDark ? 'text-white' : 'text-slate-900'}>{currentIndex + 1}</span>
+            <span className={`mx-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>/</span>
+            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>{queue.length}</span>
           </div>
 
           <button
-            onClick={toggleFullscreen}
+            onClick={() => void toggleFullscreen()}
             title="全屏切换"
-            className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
+            aria-label="全屏切换"
+            className={`hidden sm:flex h-8 w-8 items-center justify-center rounded-lg transition cursor-pointer ${
+              isDark
+                ? 'text-slate-400 hover:bg-white/10 hover:text-white'
+                : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+            }`}
           >
             {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </button>
 
           <button
-            onClick={() => setSettingsOpen(true)}
+            onClick={onOpenSettings}
             title="系统设置"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
+            aria-label="系统设置"
+            className={`flex h-8 w-8 items-center justify-center rounded-lg transition cursor-pointer ${
+              isDark
+                ? 'text-slate-400 hover:bg-white/10 hover:text-white'
+                : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+            }`}
           >
             <Settings className="h-4 w-4" />
           </button>
         </div>
       </header>
+      </CollapsibleRoomHeader>
 
       {/* Toast Notification */}
       {toastMsg && (
-        <div className="pointer-events-none fixed left-1/2 top-16 z-40 -translate-x-1/2 animate-fade-up rounded-full border border-cyan-500/40 bg-slate-900/95 px-4 py-2 text-xs font-medium text-cyan-200 shadow-xl">
+        <div
+          className={`pointer-events-none fixed left-1/2 top-16 z-40 -translate-x-1/2 animate-fade-up rounded-full border px-4 py-2 text-xs font-medium shadow-xl ${
+            isDark
+              ? 'border-cyan-500/40 bg-slate-900/95 text-cyan-200'
+              : 'border-blue-200 bg-white/95 text-blue-800'
+          }`}
+        >
           {toastMsg}
         </div>
       )}
 
-      {/* Main Stage */}
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 sm:px-8 pb-24 pt-6">
+      {/* Main Stage (Vertically centered via my-auto on both mobile & desktop, overflow-safe!) */}
+      <main
+        onScroll={handleMainScroll}
+        className={`relative z-10 flex flex-1 min-h-0 flex-col items-center overflow-y-auto overscroll-contain px-3 sm:px-8 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isMobile
+            ? navCollapsed
+              ? 'pt-[calc(3.5rem+env(safe-area-inset-top))] pb-4'
+              : 'pt-4 pb-4'
+            : 'pt-6 pb-24'
+        }`}
+      >
         {phase === 'completed' ? (
-          <div className="w-full max-w-md animate-fade-up rounded-3xl border border-slate-800 bg-[#0b0f17]/95 p-8 text-center shadow-2xl">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+          <div
+            className={`my-auto w-full max-w-md animate-fade-up rounded-3xl border p-8 text-center shadow-2xl ${
+              isDark ? 'border-slate-800 bg-[#0b0f17]/95' : 'border-slate-200 bg-white'
+            }`}
+          >
+            <div
+              className={`mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border ${
+                isDark
+                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                  : 'bg-emerald-50 text-emerald-600 border-emerald-200'
+              }`}
+            >
               <CheckCircle2 className="h-9 w-9" />
             </div>
-            <h2 className="mt-5 text-2xl font-extrabold text-white">本课节练习完成！</h2>
-            <p className="mt-1 text-sm text-slate-400">{session.lesson.title}</p>
+            <h2 className={`mt-5 text-2xl font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              本章节练习完成！
+            </h2>
+            <p className={`mt-1 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              {session.lesson.title}
+            </p>
 
             <div className="mt-6 grid grid-cols-3 gap-3">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-3">
-                <div className="text-xs text-slate-400">完成句子</div>
-                <div className="mt-1 text-xl font-bold text-emerald-400">{sessionCompletedCount}</div>
+              <div
+                className={`rounded-2xl border p-3 ${
+                  isDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-slate-50'
+                }`}
+              >
+                <div className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>完成句子</div>
+                <div
+                  className={`mt-1 text-xl font-bold ${
+                    isDark ? 'text-emerald-400' : 'text-emerald-600'
+                  }`}
+                >
+                  {sessionCompletedCount}
+                </div>
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-3">
-                <div className="text-xs text-slate-400">本次用时</div>
-                <div className="mt-1 font-mono text-xl font-bold text-cyan-400">
+              <div
+                className={`rounded-2xl border p-3 ${
+                  isDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-slate-50'
+                }`}
+              >
+                <div className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>本次用时</div>
+                <div
+                  className={`mt-1 font-mono text-xl font-bold ${
+                    isDark ? 'text-cyan-400' : 'text-blue-600'
+                  }`}
+                >
                   {formatTimer(elapsedSeconds)}
                 </div>
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-3">
-                <div className="text-xs text-slate-400">错题收录</div>
-                <div className="mt-1 text-xl font-bold text-rose-400">{sessionMistakeCount}</div>
+              <div
+                className={`rounded-2xl border p-3 ${
+                  isDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-slate-50'
+                }`}
+              >
+                <div className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>错句重练</div>
+                <div
+                  className={`mt-1 text-xl font-bold ${
+                    isDark ? 'text-amber-400' : 'text-amber-600'
+                  }`}
+                >
+                  {sessionMistakeCount}
+                </div>
               </div>
             </div>
 
             <div className="mt-7 flex gap-3">
               <button
                 onClick={() => {
+                  clearScheduledSentenceTimers();
+                  setQueue(buildInitialPracticeQueue(session.sentences));
                   setCurrentIndex(0);
                   setSessionCompletedCount(0);
                   setSessionMistakeCount(0);
                   setElapsedSeconds(0);
-                  setPhase('input');
+                  setRestartNonce((n) => n + 1);
+                  setPhase(mode === 'speaking' ? 'review' : 'input');
                 }}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 py-3 text-sm font-semibold text-slate-200 hover:bg-slate-800 transition cursor-pointer"
+                className={`flex flex-1 items-center justify-center gap-2 rounded-xl border py-3 text-sm font-semibold transition cursor-pointer ${
+                  isDark
+                    ? 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
+                    : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
               >
                 <RotateCcw className="h-4 w-4" />
                 再来一遍
@@ -1066,14 +1518,30 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
               <button
                 type="button"
                 onClick={onExit}
-                className="mt-3 inline-flex items-center justify-center text-xs font-medium text-slate-400 hover:text-slate-200 transition cursor-pointer"
+                className={`mt-3 inline-flex items-center justify-center text-xs font-medium transition cursor-pointer ${
+                  isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-500 hover:text-slate-800'
+                }`}
               >
                 返回课程目录
               </button>
             )}
           </div>
         ) : phase === 'input' ? (
-          <div className="flex w-full max-w-4xl flex-col items-center">
+          <div className="my-auto flex w-full max-w-4xl flex-col items-center">
+            {currentQueueItem?.isRetry && (
+              <div
+                className={`mb-2.5 inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-[11px] font-bold ${
+                  isDark
+                    ? 'border-amber-400/35 bg-amber-500/15 text-amber-300'
+                    : 'border-amber-300 bg-amber-50 text-amber-700'
+                }`}
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>
+                  错句重练 · 第 {currentQueueItem.retryAttempt || 1} 次挑战（一次拼对即通过）
+                </span>
+              </div>
+            )}
             {settings.showChinese && (mode !== 'blind' || showHintOverlay || revealedByErrors) ? (
               <h1
                 className={`text-center text-2xl sm:text-4xl font-medium tracking-wide ${
@@ -1085,10 +1553,16 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
             ) : (
               <button
                 onClick={() => playCurrentSentenceAudio(1)}
-                className="flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-5 py-2.5 text-sm font-medium text-cyan-300 hover:bg-cyan-500/20 transition cursor-pointer"
+                className={`flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-medium transition cursor-pointer ${
+                  isDark
+                    ? 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20'
+                    : 'border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100'
+                }`}
               >
                 <Headphones className="h-4 w-4" />
-                盲听模式 · 点击或按 ⌘+P 重听语音（按 ⌘+A 可偷看中文与答案）
+                {isMobile
+                  ? '盲听模式 · 点击重听语音（点下方眼睛可偷看答案）'
+                  : formatPlatformShortcut('盲听模式 · 点击或按 ⌘+P 重听语音（按 ⌘+A 可偷看中文与答案）')}
               </button>
             )}
 
@@ -1096,16 +1570,28 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
               <div
                 className={`mt-5 animate-fade-up rounded-2xl border px-5 py-3 text-center ${
                   revealedByErrors
-                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
-                    : 'border-cyan-500/35 bg-cyan-500/10 text-cyan-200'
+                    ? isDark
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                      : 'border-amber-300 bg-amber-50 text-amber-900'
+                    : isDark
+                      ? 'border-cyan-500/35 bg-cyan-500/10 text-cyan-200'
+                      : 'border-blue-300 bg-blue-50 text-blue-900'
                 }`}
               >
-                <div className="text-[11px] font-semibold opacity-80">
+                <div className="text-[11px] font-semibold opacity-85">
                   {revealedByErrors
-                    ? `已连续 ${consecutiveFails} 次校验未通过 · 请对照下方完整句子重新正确输入并按回车通过`
-                    : '答案提示（再次按 ⌘+A 可隐藏）'}
+                    ? isMobile
+                      ? `已连续 ${consecutiveFails} 次校验未通过 · 请对照下方完整句子重新正确输入`
+                      : `已连续 ${consecutiveFails} 次校验未通过 · 请对照下方完整句子重新正确输入并按回车通过`
+                    : isMobile
+                      ? '答案提示（再次点击眼睛图标可隐藏）'
+                      : formatPlatformShortcut('答案提示（再次按 ⌘+A 可隐藏）')}
                 </div>
-                <div className="mt-1 text-xl sm:text-2xl font-bold tracking-wide text-white select-text">
+                <div
+                  className={`mt-1 text-xl sm:text-2xl font-bold tracking-wide select-text ${
+                    isDark ? 'text-white' : 'text-slate-900'
+                  }`}
+                >
                   {currentSentence.originalText}
                 </div>
               </div>
@@ -1129,7 +1615,11 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
                       <button
                         key={`${item.id}-${idx}`}
                         onClick={() => handleRemovePuzzleWord(idx)}
-                        className="rounded-xl border border-cyan-500/50 bg-cyan-500/15 px-4 py-2 text-lg font-semibold text-cyan-200 hover:bg-rose-500/20 hover:border-rose-400 transition cursor-pointer"
+                        className={`rounded-xl border px-4 py-2 text-lg font-semibold transition cursor-pointer ${
+                          isDark
+                            ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200 hover:bg-rose-500/20 hover:border-rose-400'
+                            : 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-rose-50 hover:border-rose-400 hover:text-rose-700'
+                        }`}
                       >
                         {item.word}
                       </button>
@@ -1145,7 +1635,9 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
                       onClick={() => handlePickPuzzleWord(item)}
                       className={`rounded-xl border px-4 py-2.5 text-lg font-semibold transition cursor-pointer ${
                         item.used
-                          ? 'border-slate-800 bg-slate-900/30 text-slate-700 cursor-default'
+                          ? isDark
+                            ? 'border-slate-800 bg-slate-900/30 text-slate-700 cursor-default'
+                            : 'border-slate-200 bg-slate-100 text-slate-400 cursor-default'
                           : isDark
                             ? 'border-slate-700 bg-slate-900 text-slate-100 hover:border-cyan-400 hover:bg-slate-800'
                             : 'border-slate-300 bg-white text-slate-800 hover:border-blue-500'
@@ -1157,7 +1649,7 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="mt-12 flex flex-wrap items-end justify-center gap-x-5 gap-y-6">
+              <div className="mt-4 sm:mt-12 flex flex-wrap items-end justify-center gap-x-3 gap-y-3.5 sm:gap-x-5 sm:gap-y-6">
                 {targetWords.map((expectedWord, idx) => {
                   const status = wordStatuses[idx] || 'neutral';
                   const isShaking = shakeIdxSet.has(idx);
@@ -1166,9 +1658,13 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
 
                   const colorClasses =
                     status === 'correct'
-                      ? 'text-[#00ff9d] border-[#00ff9d]'
+                      ? isDark
+                        ? 'text-[#00ff9d] border-[#00ff9d]'
+                        : 'text-emerald-700 border-emerald-600'
                       : status === 'wrong'
-                        ? 'text-[#ff3b6b] border-[#ff3b6b]'
+                        ? isDark
+                          ? 'text-[#ff3b6b] border-[#ff3b6b]'
+                          : 'text-rose-600 border-rose-500'
                         : isDark
                           ? 'text-white border-slate-600 focus:border-cyan-400'
                           : 'text-slate-900 border-slate-400 focus:border-blue-600';
@@ -1182,13 +1678,17 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
 
                   return (
                     <div
-                      key={`${currentSentence.id}-${idx}`}
+                      key={`${currentQueueItem.queueKey}-${idx}`}
                       className={`relative flex flex-col items-center ${isShaking ? 'animate-shake' : ''}`}
                     >
                       {mode === 'shadow' && (
                         <div
-                          className="pointer-events-none absolute inset-0 flex items-center justify-center text-center font-semibold text-slate-600/55 pb-1.5"
-                          style={{ fontSize: `${settings.inputFontSize}rem` }}
+                          className={`pointer-events-none absolute inset-0 flex items-center justify-center text-center font-semibold pb-1.5 ${
+                            isDark ? 'text-slate-600/55' : 'text-slate-400/70'
+                          }`}
+                          style={{
+                            fontSize: `${isMobile ? Math.min(settings.inputFontSize, 1.45) : settings.inputFontSize}rem`,
+                          }}
                         >
                           {val.length === 0 ? expectedWord : ''}
                         </div>
@@ -1205,11 +1705,12 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
                         spellCheck={false}
                         aria-label={`word-${idx + 1}`}
                         value={val}
+                        onFocus={() => setFocusedWordIdx(idx)}
                         onChange={(e) => handleWordChange(idx, e.target.value)}
                         onKeyDown={(e) => handleWordKeyDown(idx, e)}
                         style={{
                           width: `${widthCh}ch`,
-                          fontSize: `${settings.inputFontSize}rem`,
+                          fontSize: `${isMobile ? Math.min(settings.inputFontSize, 1.45) : settings.inputFontSize}rem`,
                         }}
                         className={`text-center font-semibold outline-none transition-colors duration-150 font-input-${settings.inputFont} ${styleClasses} ${colorClasses}`}
                       />
@@ -1220,22 +1721,64 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
             )}
 
             {mode !== 'puzzle' && (
-              <div className="mt-10 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-500">
-                <span>
-                  <kbd className="rounded bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-slate-700">
+              <div className="mt-4 sm:mt-10 flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-xs text-slate-500">
+                <span className="hidden md:inline">
+                  <kbd
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] border ${
+                      isDark
+                        ? 'bg-slate-800/80 text-slate-300 border-slate-700'
+                        : 'bg-white text-slate-700 border-slate-300 shadow-xs'
+                    }`}
+                  >
                     Space
                   </kbd>{' '}
                   切下一个词
                 </span>
-                <span>·</span>
-                <span>
-                  <kbd className="rounded bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-slate-700">
+                <span className="hidden md:inline">·</span>
+                <span className="hidden md:inline">
+                  <kbd
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] border ${
+                      isDark
+                        ? 'bg-slate-800/80 text-slate-300 border-slate-700'
+                        : 'bg-white text-slate-700 border-slate-300 shadow-xs'
+                    }`}
+                  >
                     Enter ↵
                   </kbd>{' '}
                   校验整句（绿对红错，连错 {settings.revealAfterErrors} 次显整句）
                 </span>
+                <button
+                  type="button"
+                  onClick={handleFirstLetterHint}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition cursor-pointer ${
+                    isDark
+                      ? 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                      : 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                  }`}
+                >
+                  <Lightbulb className="h-3 w-3" />
+                  首字母提示
+                </button>
+                <button
+                  type="button"
+                  onClick={() => goToIndex(currentIndex + 1)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition cursor-pointer ${
+                    isDark
+                      ? 'border-slate-700 bg-slate-900/70 text-slate-400 hover:text-slate-200'
+                      : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <SkipForward className="h-3 w-3" />
+                  跳过本句
+                </button>
                 {consecutiveFails > 0 && !revealedByErrors && (
-                  <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 font-semibold text-rose-400 border border-rose-500/30">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-semibold border ${
+                      isDark
+                        ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                        : 'bg-rose-50 text-rose-600 border-rose-200'
+                    }`}
+                  >
                     已错 {consecutiveFails} / {settings.revealAfterErrors} 次
                   </span>
                 )}
@@ -1243,7 +1786,19 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
             )}
           </div>
         ) : (
-          <div className="flex w-full max-w-5xl animate-fade-up flex-col items-center">
+          <div className="my-auto flex w-full max-w-5xl animate-fade-up flex-col items-center">
+            {hadWrongThisTry && (
+              <div
+                className={`mb-2.5 inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-[11px] font-bold ${
+                  isDark
+                    ? 'border-amber-400/35 bg-amber-500/15 text-amber-300'
+                    : 'border-amber-300 bg-amber-50 text-amber-700'
+                }`}
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>本句有拼写错误 · 已放到后 3 句再试（直到一次拼对）</span>
+              </div>
+            )}
             <h1
               className={`text-center text-2xl sm:text-3xl font-medium tracking-wide ${
                 isDark ? 'text-slate-100' : 'text-slate-900'
@@ -1428,7 +1983,8 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
             <div className="mt-8 flex flex-col items-center gap-3">
               <button
                 onClick={() => void startOrStopSpeaking()}
-                className={`inline-flex items-center gap-3 rounded-full border px-5 py-2.5 text-sm font-semibold transition cursor-pointer ${
+                disabled={isTranscribingSpeaking}
+                className={`inline-flex items-center gap-3 rounded-full border px-5 py-2.5 text-sm font-semibold transition cursor-pointer disabled:opacity-60 ${
                   isRecording
                     ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200 mic-pulse'
                     : isDark
@@ -1437,33 +1993,69 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
                 }`}
               >
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cyan-400 text-slate-950 shadow-md shadow-cyan-400/40">
-                  {isRecording ? <Square className="h-3.5 w-3.5 fill-current" /> : <Mic className="h-4 w-4" />}
+                  {isTranscribingSpeaking ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : isRecording ? (
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                  ) : (
+                    <Mic className="h-4 w-4" />
+                  )}
                 </span>
                 <span>
-                  {isRecording ? '正在聆听中...（再次点击或按空格结束）' : '口语评估 · 点击或按空格键'}
+                  {isTranscribingSpeaking
+                    ? 'AI 云端转写评估中...'
+                    : isRecording
+                      ? isMobile
+                        ? '正在聆听中...（再次点击结束）'
+                        : '正在聆听中...（再次点击或按空格结束）'
+                      : canUseCloudStt
+                        ? isMobile
+                          ? '口语评估 (AI 云端) · 点击开始'
+                          : '口语评估 (AI 云端) · 点击或按空格键'
+                        : isMobile
+                          ? '口语评估 · 点击开始'
+                          : '口语评估 · 点击或按空格键'}
                 </span>
               </button>
 
               {isRecording && liveTranscript && (
-                <div className="text-xs text-cyan-300/90 font-mono">识别中：{liveTranscript}</div>
+                <div
+                  className={`text-xs font-mono ${isDark ? 'text-cyan-300/90' : 'text-blue-700'}`}
+                >
+                  识别中：{liveTranscript}
+                </div>
               )}
 
               {speakingResult && (
-                <div className="w-full max-w-lg animate-fade-up rounded-2xl border border-slate-700/80 bg-[#0d121c] p-4 text-left shadow-xl">
+                <div
+                  className={`w-full max-w-lg animate-fade-up rounded-2xl border p-4 text-left shadow-xl ${
+                    isDark ? 'border-slate-700/80 bg-[#0d121c]' : 'border-slate-200 bg-white'
+                  }`}
+                >
                   {speakingResult.error ? (
-                    <p className="text-xs text-rose-400">{speakingResult.error}</p>
+                    <p className={`text-xs ${isDark ? 'text-rose-400' : 'text-rose-600'}`}>
+                      {speakingResult.error}
+                    </p>
                   ) : (
                     <>
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-slate-400">口语匹配评分</span>
+                          <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            口语匹配评分
+                          </span>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-sm font-extrabold ${
                               speakingResult.score >= 80
-                                ? 'bg-emerald-500/20 text-emerald-300'
+                                ? isDark
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : 'bg-emerald-100 text-emerald-700'
                                 : speakingResult.score >= 50
-                                  ? 'bg-amber-500/20 text-amber-300'
-                                  : 'bg-rose-500/20 text-rose-300'
+                                  ? isDark
+                                    ? 'bg-amber-500/20 text-amber-300'
+                                    : 'bg-amber-100 text-amber-700'
+                                  : isDark
+                                    ? 'bg-rose-500/20 text-rose-300'
+                                    : 'bg-rose-100 text-rose-700'
                             }`}
                           >
                             {speakingResult.score} 分
@@ -1476,7 +2068,11 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
                                 const audio = new Audio(speakingResult.recordingUrl!);
                                 void audio.play();
                               }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700 cursor-pointer"
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs cursor-pointer ${
+                                isDark
+                                  ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                                  : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                              }`}
                             >
                               <Play className="h-3 w-3" />
                               我的录音
@@ -1484,7 +2080,11 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
                           )}
                           <button
                             onClick={() => playCurrentSentenceAudio(1)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-xs text-cyan-300 hover:bg-cyan-500/25 cursor-pointer"
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs cursor-pointer ${
+                              isDark
+                                ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25'
+                                : 'border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100'
+                            }`}
                           >
                             <Volume2 className="h-3 w-3" />
                             对比原音
@@ -1496,18 +2096,25 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
                         {speakingResult.wordResults.map((wr, i) => (
                           <span
                             key={i}
-                            className={`rounded-md px-2 py-0.5 text-sm font-semibold ${
+                            className={`rounded-md px-2 py-0.5 text-sm font-semibold border ${
                               wr.matched
-                                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                                : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                                ? isDark
+                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : isDark
+                                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                  : 'bg-rose-50 text-rose-700 border-rose-200'
                             }`}
                           >
                             {wr.expected}
                           </span>
                         ))}
                       </div>
-                      <div className="mt-2 text-[11px] text-slate-400">
-                        识别结果：<span className="text-slate-300">{speakingResult.transcript}</span>
+                      <div className={`mt-2 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        识别结果：
+                        <span className={isDark ? 'text-slate-300' : 'text-slate-800'}>
+                          {speakingResult.transcript}
+                        </span>
                       </div>
                     </>
                   )}
@@ -1565,15 +2172,27 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
               >
                 {nextSentence ? (
                   <>
-                    <span className="flex items-center gap-1.5 font-medium text-cyan-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
-                      即将练习 {currentIndex + 2}/{sentences.length}
+                    <span
+                      className={`flex items-center gap-1.5 font-medium ${
+                        isDark ? 'text-cyan-400' : 'text-blue-600'
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          isDark ? 'bg-cyan-400' : 'bg-blue-600'
+                        }`}
+                      />
+                      即将练习 {currentIndex + 2}/{queue.length}
                     </span>
-                    <span className="h-3.5 w-[1px] bg-slate-700" />
+                    <span className={`h-3.5 w-[1px] ${isDark ? 'bg-slate-700' : 'bg-slate-300'}`} />
                     <span className="max-w-[240px] sm:max-w-md truncate">{nextSentence.translationCN}</span>
                   </>
                 ) : (
-                  <span className="font-medium text-emerald-400">完成本课节最后一句 · 查看总结</span>
+                  <span
+                    className={`font-medium ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}
+                  >
+                    完成本章节最后一句 · 查看总结
+                  </span>
                 )}
                 <span className="flex h-6 w-6 items-center justify-center rounded-md border border-emerald-500/40 bg-emerald-500/15 text-emerald-400">
                   <CornerDownLeft className="h-3.5 w-3.5" />
@@ -1584,11 +2203,11 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
         )}
       </main>
 
-      {/* Bottom Floating 5-Button Dock */}
+      {/* Bottom 5-Button Dock (In-flow above mobile soft keyboard; floating pill on desktop!) */}
       {phase !== 'completed' && (
-        <div className="fixed bottom-5 left-1/2 z-20 -translate-x-1/2">
+        <div className="shrink-0 z-20 flex justify-center px-3 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:fixed md:bottom-5 md:left-1/2 md:-translate-x-1/2 md:p-0">
           <div
-            className={`flex items-center gap-2.5 rounded-[18px] border px-4 py-2.5 shadow-2xl ${
+            className={`flex items-center gap-2 sm:gap-2.5 rounded-[18px] border px-3 sm:px-4 py-2 sm:py-2.5 shadow-2xl ${
               isDark ? 'border-[#23252b] bg-[#06070a]/95' : 'border-slate-200 bg-white/95'
             } backdrop-blur-md`}
           >
@@ -1607,11 +2226,16 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
 
             <button
               onClick={() => playCurrentSentenceAudio(1)}
-              title="播放语音 (⌘+P)"
+              title={isMobile ? '播放语音' : formatPlatformShortcut('播放语音 (⌘+P)')}
+              aria-label="播放语音"
               className={`flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer ${
-                isPlayingAudio
-                  ? 'border-cyan-400 bg-cyan-500/20 text-cyan-300 shadow-md shadow-cyan-500/25'
-                  : 'border-cyan-500/40 bg-cyan-500/12 text-cyan-400 hover:bg-cyan-500/20'
+                isDark
+                  ? isPlayingAudio
+                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-300 shadow-md shadow-cyan-500/25'
+                    : 'border-cyan-500/40 bg-cyan-500/12 text-cyan-400 hover:bg-cyan-500/20'
+                  : isPlayingAudio
+                    ? 'border-blue-500 bg-blue-100 text-blue-700 shadow-sm'
+                    : 'border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100'
               }`}
             >
               <Volume2 className="h-4 w-4" />
@@ -1623,10 +2247,19 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
                   if (phase === 'input') setShowHintOverlay((v) => !v);
                   else setPhase('input');
                 }}
-                title={phase === 'input' ? '答案提示 (⌘+A)' : '返回听写重新输入'}
+                title={
+                  isMobile
+                    ? phase === 'input'
+                      ? '答案提示'
+                      : '返回听写重新输入'
+                    : formatPlatformShortcut(phase === 'input' ? '答案提示 (⌘+A)' : '返回听写重新输入')
+                }
+                aria-label={phase === 'input' ? '答案提示' : '返回听写重新输入'}
                 className={`flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer ${
                   showHintOverlay
-                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-300'
+                    ? isDark
+                      ? 'border-cyan-400 bg-cyan-500/20 text-cyan-300'
+                      : 'border-blue-400 bg-blue-100 text-blue-700'
                     : isDark
                       ? 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700 hover:text-white'
                       : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -1638,10 +2271,11 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
 
             <button
               onClick={() => void handleToggleFavorite()}
-              title="收藏句子 (⌘+U)"
+              title={isMobile ? '收藏句子' : formatPlatformShortcut('收藏句子 (⌘+U)')}
+              aria-label="收藏句子"
               className={`flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer ${
                 currentSentence.isFavorite
-                  ? 'border-amber-400/60 bg-amber-500/15 text-amber-400'
+                  ? 'border-amber-400/60 bg-amber-500/15 text-amber-500'
                   : isDark
                     ? 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700 hover:text-amber-300'
                     : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -1653,6 +2287,7 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
             <button
               onClick={() => goToIndex(currentIndex + 1)}
               title="下一句"
+              aria-label="下一句"
               className={`flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer ${
                 isDark
                   ? 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700 hover:text-white'
@@ -1669,17 +2304,9 @@ export const PracticeRoom: React.FC<PracticeRoomProps> = ({
         data={wordPopover}
         accent={settings.accent}
         speed={settings.ttsSpeed}
+        isLight={!isDark}
         onClose={() => setWordPopover(null)}
         onJumpDictionary={onJumpDictionary}
-      />
-
-      <SettingsModal
-        open={settingsOpen}
-        settings={settings}
-        aiPresets={aiPresets}
-        cloudflareAiBound={cloudflareAiBound}
-        onUpdate={onUpdateSettings}
-        onClose={() => setSettingsOpen(false)}
       />
 
       <IdleReminderModal

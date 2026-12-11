@@ -15,17 +15,130 @@ import {
   type AIRequestConfig,
 } from './services/aiParser';
 import { lookupWord } from './services/dictionary';
-import { synthesizeSpeech } from './services/tts';
+import {
+  generateArticleUnitWithAI,
+  generateSpeakingChatChapterWithAI,
+  generateSpeakingChatSummary,
+  generateSpeakingChatTurn,
+  getSpeakingChatEngineInfo,
+  transcribeSpeakingAudio,
+  type ChatTurnInput,
+} from './services/speakingChatAI';
+import {
+  isMaskedSecretPlaceholder,
+  maskSettingsForClient,
+} from './services/secretCrypto';
+import {
+  cacheEnenEdgeResponse,
+  computeEnenR2Key,
+  fetchEnenFromR2,
+  getR2TrackedUsage,
+  putEnenAudioToR2,
+  R2_MAX_SAFE_BYTES,
+  syncR2UsageFromBucket,
+  synthesizeEnenFromRemote,
+  synthesizeSpeech,
+} from './services/tts';
 import type { AppSettingsData, Env, SeedSentence } from './types';
 
 const app = new Hono<{ Bindings: Env }>();
 
-function getTodayDateString(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
+function formatUtcDate(d: Date): string {
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function addDaysToDateKey(dateKey: string, deltaDays: number): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + deltaDays));
+  return formatUtcDate(dt);
+}
+
+function formatTimestampToLocalDate(isoStr: string, tz?: string): string {
+  const raw = (isoStr || '').trim();
+  if (!raw) return '';
+  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(raw)
+    ? `${raw.replace(' ', 'T')}Z`
+    : raw;
+  const dt = new Date(normalized);
+  if (Number.isNaN(dt.getTime())) {
+    return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : '';
+  }
+  if (tz && tz.length <= 64) {
+    try {
+      const formatted = new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(dt);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) return formatted;
+    } catch {
+      // fallback to UTC date
+    }
+  }
+  return formatUtcDate(dt);
+}
+
+/**
+ * Resolve user's local calendar date (YYYY-MM-DD) safely across UTC Workers and UTC+8 browsers.
+ * Accepts X-Client-Date (validated within ±1 day of UTC) or X-User-Timezone via Intl.DateTimeFormat.
+ */
+function getTodayDateString(reqHeader?: (name: string) => string | undefined): string {
+  const now = new Date();
+  const utcToday = formatUtcDate(now);
+  if (reqHeader) {
+    const clientDate = (reqHeader('X-Client-Date') || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(clientDate)) {
+      const yesterdayUtc = addDaysToDateKey(utcToday, -1);
+      const tomorrowUtc = addDaysToDateKey(utcToday, 1);
+      if (clientDate === utcToday || clientDate === yesterdayUtc || clientDate === tomorrowUtc) {
+        return clientDate;
+      }
+    }
+    const tz = (reqHeader('X-User-Timezone') || '').trim();
+    if (tz && tz.length <= 64) {
+      try {
+        const formatted = new Intl.DateTimeFormat('en-CA', {
+          timeZone: tz,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).format(now);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) return formatted;
+      } catch {
+        // invalid timezone fallback
+      }
+    }
+  }
+  return utcToday;
+}
+
+function computeStreakDays(dateSet: Set<string>, todayKey: string): number {
+  let streak = 0;
+  let cursor = todayKey;
+  for (let i = 0; i < 365; i++) {
+    if (dateSet.has(cursor)) {
+      streak++;
+      cursor = addDaysToDateKey(cursor, -1);
+    } else if (i === 0) {
+      cursor = addDaysToDateKey(cursor, -1);
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const len = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < len; i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
 }
 
 function safeJsonParse<T>(str: string | null | undefined, fallback: T): T {
@@ -37,7 +150,7 @@ function safeJsonParse<T>(str: string | null | undefined, fallback: T): T {
   }
 }
 
-// Middleware: initialize D1 schema & seed automatically + optional passcode check
+// Middleware: security headers + initialize D1 schema & seed automatically + optional passcode check
 app.use('/api/*', async (c, next) => {
   await ensureDatabaseInitialized(c.env.DB);
 
@@ -45,12 +158,15 @@ app.use('/api/*', async (c, next) => {
   const requiredPasscode = c.env.ACCESS_PASSCODE?.trim();
   if (requiredPasscode && c.req.path !== '/api/auth/status' && c.req.path !== '/api/auth/verify') {
     const provided = c.req.header('X-Access-Passcode') || c.req.query('passcode') || '';
-    if (provided !== requiredPasscode) {
+    if (!timingSafeEqual(provided, requiredPasscode)) {
       return c.json({ error: '需要输入个人访问口令', requirePasscode: true }, 401);
     }
   }
 
-  return next();
+  await next();
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('X-Frame-Options', 'SAMEORIGIN');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
 });
 
 app.get('/api/auth/status', (c) => {
@@ -60,7 +176,7 @@ app.get('/api/auth/status', (c) => {
 app.post('/api/auth/verify', async (c) => {
   const body = await c.req.json<{ passcode?: string }>().catch(() => ({ passcode: '' }));
   const required = c.env.ACCESS_PASSCODE?.trim() || '';
-  if (!required || body.passcode === required) {
+  if (!required || timingSafeEqual(body.passcode || '', required)) {
     return c.json({ ok: true });
   }
   return c.json({ ok: false, error: '访问口令错误' }, 401);
@@ -68,31 +184,39 @@ app.post('/api/auth/verify', async (c) => {
 
 // Bootstrap endpoint
 app.get('/api/bootstrap', async (c) => {
-  const settings = await getSettings(c.env.DB);
+  const settings = await getSettings(c.env.DB, c.env.SETTINGS_ENCRYPTION_KEY);
+  const encryptionActive = Boolean(c.env.SETTINGS_ENCRYPTION_KEY?.trim());
   return c.json({
-    settings,
+    settings: maskSettingsForClient(settings, encryptionActive),
     aiPresets: AI_PROVIDER_PRESETS,
     cloudflareAiBound: Boolean(c.env.AI),
+    r2Bound: Boolean(c.env.TTS_BUCKET),
     requirePasscode: Boolean(c.env.ACCESS_PASSCODE?.trim()),
   });
 });
 
 // Settings
 app.get('/api/settings', async (c) => {
-  const settings = await getSettings(c.env.DB);
-  return c.json({ settings });
+  const settings = await getSettings(c.env.DB, c.env.SETTINGS_ENCRYPTION_KEY);
+  const encryptionActive = Boolean(c.env.SETTINGS_ENCRYPTION_KEY?.trim());
+  return c.json({ settings: maskSettingsForClient(settings, encryptionActive) });
 });
 
 app.put('/api/settings', async (c) => {
-  const patch = await c.req.json<Partial<AppSettingsData>>();
-  const settings = await saveSettings(c.env.DB, patch);
-  return c.json({ settings });
+  const patch = await c.req.json<Partial<AppSettingsData>>().catch(() => null);
+  if (!patch || typeof patch !== 'object') {
+    return c.json({ error: '无效的设置参数' }, 400);
+  }
+  const settings = await saveSettings(c.env.DB, patch, c.env.SETTINGS_ENCRYPTION_KEY);
+  const encryptionActive = Boolean(c.env.SETTINGS_ENCRYPTION_KEY?.trim());
+  return c.json({ settings: maskSettingsForClient(settings, encryptionActive) });
 });
 
 // Dashboard / Home Stats
 app.get('/api/dashboard', async (c) => {
   const db = c.env.DB;
-  const today = getTodayDateString();
+  const today = getTodayDateString((n) => c.req.header(n));
+  const userTz = (c.req.header('X-User-Timezone') || '').trim();
 
   const todayLog = await db
     .prepare(`SELECT * FROM study_logs WHERE study_date = ?`)
@@ -107,6 +231,7 @@ app.get('/api/dashboard', async (c) => {
       words_reviewed?: number;
       grammar_groups?: number;
       reading_seconds?: number;
+      listening_seconds?: number;
     }>();
 
   const totals = await db
@@ -116,7 +241,8 @@ app.get('/api/dashboard', async (c) => {
          COALESCE(SUM(sentences_practiced), 0) AS total_sentences,
          COALESCE(SUM(mistakes_made), 0) AS total_mistakes,
          COALESCE(SUM(grammar_groups), 0) AS total_grammar_groups,
-         COALESCE(SUM(reading_seconds), 0) AS total_reading_seconds
+         COALESCE(SUM(reading_seconds), 0) AS total_reading_seconds,
+         COALESCE(SUM(listening_seconds), 0) AS total_listening_seconds
        FROM study_logs`
     )
     .first<{
@@ -125,6 +251,7 @@ app.get('/api/dashboard', async (c) => {
       total_mistakes: number;
       total_grammar_groups: number;
       total_reading_seconds: number;
+      total_listening_seconds: number;
     }>();
 
   const recentLogsRes = await db
@@ -138,11 +265,44 @@ app.get('/api/dashboard', async (c) => {
       words_reviewed?: number;
       grammar_groups?: number;
       reading_seconds?: number;
+      listening_seconds?: number;
     }>();
   const logs = recentLogsRes.results || [];
 
-  // Calculate current study streak days (sentence OR vocab OR grammar OR reading OR duration activity)
-  let streakDays = 0;
+  // Aggregate daily speaking-chat turns & duration from saved speaking sessions (aligned to user's local timezone)
+  const speakingSessionsRes = await db
+    .prepare(
+      `SELECT user_turns_count, duration_seconds, created_at
+       FROM speaking_chat_sessions
+       ORDER BY created_at DESC LIMIT 1000`
+    )
+    .all<{
+      user_turns_count: number;
+      duration_seconds: number;
+      created_at: string;
+    }>();
+
+  const speakingByDate = new Map<string, { turns: number; seconds: number; sessions: number }>();
+  let totalSpeakingTurns = 0;
+  let totalSpeakingSeconds = 0;
+  let totalSpeakingSessions = 0;
+  for (const s of speakingSessionsRes.results || []) {
+    const turns = Number(s.user_turns_count || 0);
+    const sec = Number(s.duration_seconds || 0);
+    totalSpeakingTurns += turns;
+    totalSpeakingSeconds += sec;
+    totalSpeakingSessions += 1;
+    const dateKey = formatTimestampToLocalDate(s.created_at, userTz);
+    if (!dateKey) continue;
+    const prev = speakingByDate.get(dateKey) || { turns: 0, seconds: 0, sessions: 0 };
+    prev.turns += turns;
+    prev.seconds += sec;
+    prev.sessions += 1;
+    speakingByDate.set(dateKey, prev);
+  }
+  const todaySpeaking = speakingByDate.get(today) || { turns: 0, seconds: 0, sessions: 0 };
+
+  // Calculate current study streak days (using user's local calendar date!)
   const logDates = new Set(
     logs
       .filter(
@@ -152,40 +312,23 @@ app.get('/api/dashboard', async (c) => {
           (l.words_new || 0) > 0 ||
           (l.words_reviewed || 0) > 0 ||
           (l.grammar_groups || 0) > 0 ||
-          (l.reading_seconds || 0) > 0
+          (l.reading_seconds || 0) > 0 ||
+          (l.listening_seconds || 0) > 0
       )
       .map((l) => l.study_date)
   );
-  const cursor = new Date();
-  for (let i = 0; i < 365; i++) {
-    const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
-    if (logDates.has(key)) {
-      streakDays++;
-      cursor.setDate(cursor.getDate() - 1);
-    } else if (i === 0) {
-      cursor.setDate(cursor.getDate() - 1);
-    } else {
-      break;
+  for (const [dKey, sp] of speakingByDate.entries()) {
+    if (sp.turns > 0 || sp.seconds > 0 || sp.sessions > 0) {
+      logDates.add(dKey);
     }
   }
+  const streakDays = computeStreakDays(logDates, today);
 
   // Calculate vocab-specific streak days
-  let vocabStreakDays = 0;
   const vocabDates = new Set(
     logs.filter((l) => (l.words_new || 0) > 0 || (l.words_reviewed || 0) > 0).map((l) => l.study_date)
   );
-  const vCursor = new Date();
-  for (let i = 0; i < 365; i++) {
-    const key = `${vCursor.getFullYear()}-${String(vCursor.getMonth() + 1).padStart(2, '0')}-${String(vCursor.getDate()).padStart(2, '0')}`;
-    if (vocabDates.has(key)) {
-      vocabStreakDays++;
-      vCursor.setDate(vCursor.getDate() - 1);
-    } else if (i === 0) {
-      vCursor.setDate(vCursor.getDate() - 1);
-    } else {
-      break;
-    }
-  }
+  const vocabStreakDays = computeStreakDays(vocabDates, today);
 
   // Mistake & favorite counts
   const mistakeStats = await db
@@ -249,6 +392,8 @@ app.get('/api/dashboard', async (c) => {
     const completedLessons = lessonRows.filter(
       (l) => l.total_sentences > 0 && l.completed_sentences >= l.total_sentences
     ).length;
+    const totalCourseSentences = lessonRows.reduce((acc, l) => acc + l.total_sentences, 0);
+    const completedCourseSentences = lessonRows.reduce((acc, l) => acc + l.completed_sentences, 0);
 
     continueInfo = {
       courseId,
@@ -257,7 +402,10 @@ app.get('/api/dashboard', async (c) => {
       level: recentCourse.level,
       totalLessons: lessonRows.length,
       completedLessons,
-      progressPercent: lessonRows.length > 0 ? Math.round((completedLessons / lessonRows.length) * 100) : 0,
+      progressPercent:
+        totalCourseSentences > 0
+          ? Math.round((completedCourseSentences / totalCourseSentences) * 100)
+          : 0,
       lastPracticedAt: recentCourse.last_practiced_at,
       activeLesson: activeLesson
         ? {
@@ -285,6 +433,12 @@ app.get('/api/dashboard', async (c) => {
       grammarGroups: todayLog?.grammar_groups || 0,
       readingSeconds: todayLog?.reading_seconds || 0,
       readingMinutes: Number(((todayLog?.reading_seconds || 0) / 60).toFixed(1)),
+      listeningSeconds: todayLog?.listening_seconds || 0,
+      listeningMinutes: Number(((todayLog?.listening_seconds || 0) / 60).toFixed(1)),
+      speakingTurns: todaySpeaking.turns,
+      speakingSeconds: todaySpeaking.seconds,
+      speakingMinutes: Number((todaySpeaking.seconds / 60).toFixed(1)),
+      speakingSessions: todaySpeaking.sessions,
     },
     totals: {
       durationSeconds: totals?.total_seconds || 0,
@@ -295,6 +449,12 @@ app.get('/api/dashboard', async (c) => {
       grammarGroups: totals?.total_grammar_groups || 0,
       readingSeconds: totals?.total_reading_seconds || 0,
       readingMinutes: Number(((totals?.total_reading_seconds || 0) / 60).toFixed(1)),
+      listeningSeconds: totals?.total_listening_seconds || 0,
+      listeningMinutes: Number(((totals?.total_listening_seconds || 0) / 60).toFixed(1)),
+      speakingTurns: totalSpeakingTurns,
+      speakingSeconds: totalSpeakingSeconds,
+      speakingMinutes: Number((totalSpeakingSeconds / 60).toFixed(1)),
+      speakingSessions: totalSpeakingSessions,
     },
     mistakes: {
       active: mistakeStats?.active_mistakes || 0,
@@ -311,17 +471,52 @@ app.get('/api/dashboard', async (c) => {
       streakDays: vocabStreakDays,
       masteryRate: vocabMasteryRate,
     },
-    studyLogs: logs.map((l) => ({
-      date: l.study_date,
-      sentences: l.sentences_practiced || 0,
-      durationSeconds: l.duration_seconds || 0,
-      minutes: Number(((l.duration_seconds || 0) / 60).toFixed(2)),
-      wordsNew: l.words_new || 0,
-      wordsReviewed: l.words_reviewed || 0,
-      grammarGroups: l.grammar_groups || 0,
-      readingSeconds: l.reading_seconds || 0,
-      readingMinutes: Number(((l.reading_seconds || 0) / 60).toFixed(1)),
-    })),
+    studyLogs: (() => {
+      const seen = new Set<string>();
+      const merged = logs.map((l) => {
+        seen.add(l.study_date);
+        const sp = speakingByDate.get(l.study_date);
+        return {
+          date: l.study_date,
+          sentences: l.sentences_practiced || 0,
+          durationSeconds: l.duration_seconds || 0,
+          minutes: Number(((l.duration_seconds || 0) / 60).toFixed(2)),
+          wordsNew: l.words_new || 0,
+          wordsReviewed: l.words_reviewed || 0,
+          grammarGroups: l.grammar_groups || 0,
+          readingSeconds: l.reading_seconds || 0,
+          readingMinutes: Number(((l.reading_seconds || 0) / 60).toFixed(1)),
+          listeningSeconds: l.listening_seconds || 0,
+          listeningMinutes: Number(((l.listening_seconds || 0) / 60).toFixed(1)),
+          speakingTurns: sp?.turns || 0,
+          speakingSeconds: sp?.seconds || 0,
+          speakingMinutes: Number(((sp?.seconds || 0) / 60).toFixed(1)),
+          speakingSessions: sp?.sessions || 0,
+        };
+      });
+      for (const [dKey, sp] of speakingByDate.entries()) {
+        if (seen.has(dKey)) continue;
+        merged.push({
+          date: dKey,
+          sentences: 0,
+          durationSeconds: sp.seconds,
+          minutes: Number((sp.seconds / 60).toFixed(2)),
+          wordsNew: 0,
+          wordsReviewed: 0,
+          grammarGroups: 0,
+          readingSeconds: 0,
+          readingMinutes: 0,
+          listeningSeconds: 0,
+          listeningMinutes: 0,
+          speakingTurns: sp.turns,
+          speakingSeconds: sp.seconds,
+          speakingMinutes: Number((sp.seconds / 60).toFixed(1)),
+          speakingSessions: sp.sessions,
+        });
+      }
+      merged.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+      return merged;
+    })(),
     continueInfo,
   });
 });
@@ -380,6 +575,14 @@ app.get('/api/courses', async (c) => {
       category: String(row.category),
       level: String(row.level),
       coverTheme: String(row.cover_theme),
+      contentTypes: safeJsonParse<string[]>(String(row.content_types_json || ''), ['sentence']),
+      roomModes: safeJsonParse<string[]>(String(row.room_modes_json || ''), [
+        'dictation',
+        'blind',
+        'shadow',
+        'puzzle',
+        'speaking',
+      ]),
       isJoined: Boolean(row.is_joined),
       isCustom: Boolean(row.is_custom),
       learnerCount: Number(row.learner_count || 0),
@@ -467,20 +670,45 @@ app.get('/api/courses/:id', async (c) => {
       category: String(course.category),
       level: String(course.level),
       coverTheme: String(course.cover_theme),
+      contentTypes: safeJsonParse<string[]>(String(course.content_types_json || ''), ['sentence']),
+      roomModes: safeJsonParse<string[]>(String(course.room_modes_json || ''), [
+        'dictation',
+        'blind',
+        'shadow',
+        'puzzle',
+        'speaking',
+      ]),
       isJoined: Boolean(course.is_joined),
       isCustom: Boolean(course.is_custom),
       learnerCount: Number(course.learner_count || 0),
+      joinedAt: course.joined_at ? String(course.joined_at) : null,
+      lastPracticedAt: course.last_practiced_at ? String(course.last_practiced_at) : null,
       totalLessons: lessons.length,
       completedLessons,
       totalSentences,
       completedSentences,
       progressPercent: totalSentences > 0 ? Math.round((completedSentences / totalSentences) * 100) : 0,
+      activeLesson: (() => {
+        const act = lessons.find((l) => !l.isCompleted) || lessons[0] || null;
+        return act
+          ? {
+              id: act.id,
+              orderIndex: act.orderIndex,
+              title: act.title,
+              totalSentences: act.totalSentences,
+              completedSentences: act.completedSentences,
+            }
+          : null;
+      })(),
     },
     stats: {
       practiceTimes: stats?.practice_times || 0,
       completedSentences: stats?.completed_sentences || 0,
       mistakeCount: stats?.mistake_count || 0,
-      estimatedMinutes: Math.round(((stats?.practice_times || 0) * 18) / 60),
+      estimatedMinutes:
+        Number(course.study_seconds || 0) > 0
+          ? Math.max(1, Math.round(Number(course.study_seconds) / 60))
+          : Math.round(((stats?.practice_times || 0) * 18) / 60),
     },
     lessons,
   });
@@ -511,6 +739,8 @@ app.post('/api/courses', async (c) => {
     category?: string;
     level?: string;
     coverTheme?: string;
+    contentTypes?: string[];
+    roomModes?: string[];
     lessonTitle?: string;
     sentences?: Array<Omit<SeedSentence, 'id'>>;
     lessons?: Array<{
@@ -542,10 +772,25 @@ app.post('/api/courses', async (c) => {
   const now = new Date().toISOString();
   const totalSentenceCount = normalizedLessons.reduce((acc, l) => acc + l.sentences.length, 0);
 
+  const contentTypes =
+    Array.isArray(body.contentTypes) && body.contentTypes.length > 0
+      ? body.contentTypes
+      : ['sentence'];
+  const allowPuzzle = contentTypes.includes('sentence');
+  const rawRoomModes =
+    Array.isArray(body.roomModes) && body.roomModes.length > 0
+      ? body.roomModes
+      : allowPuzzle
+        ? ['dictation', 'blind', 'shadow', 'puzzle', 'speaking']
+        : ['dictation', 'blind', 'shadow', 'speaking'];
+  const roomModes = rawRoomModes.filter(
+    (m) => (allowPuzzle || m !== 'puzzle') && !(contentTypes.length === 1 && contentTypes[0] === 'sentence' && m === 'listen')
+  );
+
   const stmts: D1PreparedStatement[] = [
     c.env.DB.prepare(
-      `INSERT INTO courses (id, title, subtitle, description, category, level, cover_theme, is_joined, is_custom, learner_count, joined_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, 1, ?)`
+      `INSERT INTO courses (id, title, subtitle, description, category, level, cover_theme, content_types_json, room_modes_json, is_joined, is_custom, learner_count, joined_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, ?)`
     ).bind(
       courseId,
       body.title.trim(),
@@ -554,6 +799,8 @@ app.post('/api/courses', async (c) => {
       body.category || '我的自建',
       body.level || '初级',
       body.coverTheme || 'custom-ai',
+      JSON.stringify(contentTypes),
+      JSON.stringify(roomModes.length > 0 ? roomModes : ['dictation', 'blind', 'shadow', 'speaking']),
       now
     ),
   ];
@@ -633,11 +880,20 @@ app.get('/api/lessons/:lessonId/practice', async (c) => {
 
   const lesson = await db
     .prepare(
-      `SELECT l.id, l.title, l.order_index, l.course_id, c.title AS course_title
+      `SELECT l.id, l.title, l.order_index, l.course_id, c.title AS course_title,
+              c.content_types_json, c.room_modes_json
        FROM lessons l JOIN courses c ON c.id = l.course_id WHERE l.id = ?`
     )
     .bind(lessonId)
-    .first<{ id: string; title: string; order_index: number; course_id: string; course_title: string }>();
+    .first<{
+      id: string;
+      title: string;
+      order_index: number;
+      course_id: string;
+      course_title: string;
+      content_types_json?: string;
+      room_modes_json?: string;
+    }>();
 
   if (!lesson) return c.json({ error: '课节不存在' }, 404);
 
@@ -695,6 +951,14 @@ app.get('/api/lessons/:lessonId/practice', async (c) => {
       orderIndex: lesson.order_index,
       courseId: lesson.course_id,
       courseTitle: lesson.course_title,
+      contentTypes: safeJsonParse<string[]>(String(lesson.content_types_json || ''), ['sentence']),
+      roomModes: safeJsonParse<string[]>(String(lesson.room_modes_json || ''), [
+        'dictation',
+        'blind',
+        'shadow',
+        'puzzle',
+        'speaking',
+      ]),
     },
     nextLesson: nextLessonRow
       ? {
@@ -717,6 +981,7 @@ app.get('/api/mistakes/practice', async (c) => {
   if (scope === 'favorites') whereClause = 'sp.is_favorite = 1';
   else if (scope === 'all') whereClause = '(sp.is_mistake = 1 AND sp.is_mastered = 0) OR sp.is_favorite = 1';
 
+  const nowIso = new Date().toISOString();
   const rows = await db
     .prepare(
       `SELECT s.*, c.title AS course_title,
@@ -729,9 +994,14 @@ app.get('/api/mistakes/practice', async (c) => {
        JOIN sentences s ON s.id = sp.sentence_id
        JOIN courses c ON c.id = s.course_id
        WHERE ${whereClause}
-       ORDER BY sp.last_practiced_at DESC
+       ORDER BY
+         CASE WHEN sp.next_review_at IS NULL OR sp.next_review_at <= ? THEN 0 ELSE 1 END ASC,
+         COALESCE(sp.next_review_at, '') ASC,
+         sp.mistake_count DESC,
+         sp.last_practiced_at DESC
        LIMIT 100`
     )
+    .bind(nowIso)
     .all<Record<string, unknown>>();
 
   const sentences = (rows.results || []).map((r, idx) => ({
@@ -768,20 +1038,22 @@ app.get('/api/mistakes/practice', async (c) => {
 // Record sentence progress / mistake / speaking score / study time
 app.post('/api/progress/sentence', async (c) => {
   const db = c.env.DB;
-  const body = await c.req.json<{
-    sentenceId: string;
-    lessonId: string;
-    courseId: string;
-    completed?: boolean;
-    mistakeTriggered?: boolean;
-    durationSeconds?: number;
-    speakingScore?: number;
-    markMasteredIfReview?: boolean;
-  }>();
+  const body = await c.req
+    .json<{
+      sentenceId: string;
+      lessonId: string;
+      courseId: string;
+      completed?: boolean;
+      mistakeTriggered?: boolean;
+      durationSeconds?: number;
+      speakingScore?: number;
+      markMasteredIfReview?: boolean;
+    }>()
+    .catch(() => null);
+  if (!body?.sentenceId) return c.json({ error: '缺少 sentenceId' }, 400);
 
   const now = new Date().toISOString();
-  const today = getTodayDateString();
-  const nextReview = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+  const today = getTodayDateString((n) => c.req.header(n));
 
   const existing = await db
     .prepare(`SELECT * FROM sentence_progress WHERE sentence_id = ?`)
@@ -794,16 +1066,27 @@ app.post('/api/progress/sentence', async (c) => {
       is_mastered: number;
       is_favorite: number;
       best_speaking_score: number;
+      review_streak?: number;
     }>();
 
   const newCompleted = body.completed ? 1 : existing?.completed || 0;
   const newPracticeCount = (existing?.practice_count || 0) + (body.completed ? 1 : 0);
   const newMistakeCount = (existing?.mistake_count || 0) + (body.mistakeTriggered ? 1 : 0);
   const newIsMistake = body.mistakeTriggered ? 1 : existing?.is_mistake || 0;
+  const prevStreak = Number(existing?.review_streak || 0);
+  const newReviewStreak = body.mistakeTriggered
+    ? 0
+    : body.markMasteredIfReview && body.completed && existing?.is_mistake
+      ? Math.min(5, prevStreak + 1)
+      : prevStreak;
+  // Real Ebbinghaus SRS: require 2 successful spaced reviews before auto-graduating a mistake!
+  const srsDays = [1, 2, 4, 7, 15, 30];
+  const intervalDays = body.mistakeTriggered ? 1 : srsDays[Math.min(srsDays.length - 1, newReviewStreak)];
+  const nextReview = new Date(Date.now() + intervalDays * 86400 * 1000).toISOString();
   const newIsMastered =
     body.mistakeTriggered
       ? 0
-      : body.markMasteredIfReview && body.completed && existing?.is_mistake
+      : body.markMasteredIfReview && body.completed && existing?.is_mistake && newReviewStreak >= 2
         ? 1
         : existing?.is_mastered || 0;
   const newBestScore = Math.max(existing?.best_speaking_score || 0, body.speakingScore || 0);
@@ -811,8 +1094,8 @@ app.post('/api/progress/sentence', async (c) => {
   await db
     .prepare(
       `INSERT INTO sentence_progress
-       (sentence_id, lesson_id, course_id, completed, practice_count, mistake_count, is_mistake, is_mastered, is_favorite, best_speaking_score, last_practiced_at, next_review_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (sentence_id, lesson_id, course_id, completed, practice_count, mistake_count, is_mistake, is_mastered, is_favorite, best_speaking_score, review_streak, last_practiced_at, next_review_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(sentence_id) DO UPDATE SET
          completed = excluded.completed,
          practice_count = excluded.practice_count,
@@ -820,6 +1103,7 @@ app.post('/api/progress/sentence', async (c) => {
          is_mistake = excluded.is_mistake,
          is_mastered = excluded.is_mastered,
          best_speaking_score = excluded.best_speaking_score,
+         review_streak = excluded.review_streak,
          last_practiced_at = excluded.last_practiced_at,
          next_review_at = excluded.next_review_at`
     )
@@ -834,15 +1118,22 @@ app.post('/api/progress/sentence', async (c) => {
       newIsMastered,
       existing?.is_favorite || 0,
       newBestScore,
+      newReviewStreak,
       now,
       nextReview
     )
     .run();
 
   if (body.courseId && body.courseId !== 'mistake-book') {
+    const addCourseSec = Math.max(0, Math.min(300, Math.round(body.durationSeconds || 0)));
     await db
-      .prepare(`UPDATE courses SET last_practiced_at = ?, is_joined = 1, joined_at = COALESCE(joined_at, ?) WHERE id = ?`)
-      .bind(now, now, body.courseId)
+      .prepare(
+        `UPDATE courses
+         SET last_practiced_at = ?, is_joined = 1, joined_at = COALESCE(joined_at, ?),
+             study_seconds = COALESCE(study_seconds, 0) + ?
+         WHERE id = ?`
+      )
+      .bind(now, now, addCourseSec, body.courseId)
       .run();
   }
 
@@ -883,32 +1174,66 @@ app.post('/api/progress/sentence', async (c) => {
   return c.json({ ok: true });
 });
 
-// Heartbeat to persist study & reading seconds cleanly
+// Heartbeat to persist study, reading & listening seconds cleanly
 app.post('/api/study-logs/ping', async (c) => {
   const body = await c.req
-    .json<{ seconds?: number; courseId?: string; readingSeconds?: number }>()
-    .catch(() => ({ seconds: 0, courseId: undefined, readingSeconds: 0 }));
+    .json<{
+      seconds?: number;
+      courseId?: string;
+      readingSeconds?: number;
+      listeningSeconds?: number;
+      isGrammar?: boolean;
+    }>()
+    .catch(() => ({
+      seconds: 0,
+      courseId: undefined,
+      readingSeconds: 0,
+      listeningSeconds: 0,
+      isGrammar: false,
+    }));
   const addSec = Math.max(0, Math.min(600, Math.round(body.seconds || 0)));
   const addReadingSec = Math.max(0, Math.min(600, Math.round(body.readingSeconds || 0)));
-  const totalAddSec = Math.max(addSec, addReadingSec);
-  if (totalAddSec <= 0 && addReadingSec <= 0) return c.json({ ok: true });
-  const today = getTodayDateString();
+  const addListeningSec = Math.max(0, Math.min(600, Math.round(body.listeningSeconds || 0)));
+  const totalAddSec = Math.max(addSec, addReadingSec, addListeningSec);
+  if (totalAddSec <= 0 && addReadingSec <= 0 && addListeningSec <= 0) return c.json({ ok: true });
+  const today = getTodayDateString((n) => c.req.header(n));
   const currentLog = await c.env.DB.prepare(`SELECT courses_practiced_json FROM study_logs WHERE study_date = ?`)
     .bind(today)
     .first<{ courses_practiced_json: string }>();
   const set = new Set(safeJsonParse<string[]>(currentLog?.courses_practiced_json, []));
-  if (body.courseId && body.courseId !== 'mistake-book') set.add(body.courseId);
+  const isRealCourse =
+    Boolean(body.courseId) &&
+    body.courseId !== 'mistake-book' &&
+    !body.isGrammar &&
+    !String(body.courseId).startsWith('confusing-') &&
+    !String(body.courseId).startsWith('wordlink-') &&
+    !String(body.courseId).startsWith('prepedu-') &&
+    !String(body.courseId).startsWith('grammar-') &&
+    !String(body.courseId).startsWith('article-');
+  if (isRealCourse && body.courseId) {
+    set.add(body.courseId);
+  }
 
-  await c.env.DB.prepare(
-    `INSERT INTO study_logs (study_date, duration_seconds, sentences_practiced, mistakes_made, courses_practiced_json, reading_seconds)
-     VALUES (?, ?, 0, 0, ?, ?)
-     ON CONFLICT(study_date) DO UPDATE SET
-       duration_seconds = duration_seconds + excluded.duration_seconds,
-       reading_seconds = reading_seconds + excluded.reading_seconds,
-       courses_practiced_json = excluded.courses_practiced_json`
-  )
-    .bind(today, totalAddSec, JSON.stringify(Array.from(set)), addReadingSec)
-    .run();
+  const stmts: D1PreparedStatement[] = [
+    c.env.DB.prepare(
+      `INSERT INTO study_logs (study_date, duration_seconds, sentences_practiced, mistakes_made, courses_practiced_json, reading_seconds, listening_seconds)
+       VALUES (?, ?, 0, 0, ?, ?, ?)
+       ON CONFLICT(study_date) DO UPDATE SET
+         duration_seconds = duration_seconds + excluded.duration_seconds,
+         reading_seconds = reading_seconds + excluded.reading_seconds,
+         listening_seconds = listening_seconds + excluded.listening_seconds,
+         courses_practiced_json = excluded.courses_practiced_json`
+    ).bind(today, totalAddSec, JSON.stringify(Array.from(set)), addReadingSec, addListeningSec),
+  ];
+
+  if (isRealCourse && body.courseId && totalAddSec > 0) {
+    stmts.push(
+      c.env.DB.prepare(
+        `UPDATE courses SET study_seconds = COALESCE(study_seconds, 0) + ? WHERE id = ?`
+      ).bind(totalAddSec, body.courseId)
+    );
+  }
+  await c.env.DB.batch(stmts);
 
   return c.json({ ok: true });
 });
@@ -944,54 +1269,92 @@ app.post('/api/favorites/sentence/:sentenceId', async (c) => {
 // Mistake Book & Favorites
 app.get('/api/mistakes', async (c) => {
   const db = c.env.DB;
-  const rowsRes = await db
-    .prepare(
-      `SELECT sp.*, s.original_text, s.translation_cn, s.fragments_json, s.word_analysis_json, s.grammar_notes_json,
-              c.title AS course_title, l.title AS lesson_title
-       FROM sentence_progress sp
-       JOIN sentences s ON s.id = sp.sentence_id
-       JOIN courses c ON c.id = s.course_id
-       JOIN lessons l ON l.id = s.lesson_id
-       WHERE sp.is_mistake = 1 OR sp.is_favorite = 1
-       ORDER BY COALESCE(sp.last_practiced_at, '') DESC`
-    )
-    .all<Record<string, unknown>>();
+  const nowIso = new Date().toISOString();
+  const [rowsRes, favWordsRes, grammarMistakesRes] = await Promise.all([
+    db
+      .prepare(
+        `SELECT sp.*, s.original_text, s.translation_cn, s.fragments_json, s.word_analysis_json, s.grammar_notes_json,
+                c.title AS course_title, l.title AS lesson_title
+         FROM sentence_progress sp
+         JOIN sentences s ON s.id = sp.sentence_id
+         JOIN courses c ON c.id = s.course_id
+         JOIN lessons l ON l.id = s.lesson_id
+         WHERE sp.is_mistake = 1 OR sp.is_favorite = 1
+         ORDER BY
+           CASE WHEN sp.is_mistake = 1 AND sp.is_mastered = 0 AND (sp.next_review_at IS NULL OR sp.next_review_at <= ?) THEN 0 ELSE 1 END ASC,
+           COALESCE(sp.last_practiced_at, '') DESC`
+      )
+      .bind(nowIso)
+      .all<Record<string, unknown>>(),
+    db
+      .prepare(`SELECT * FROM vocab_items WHERE book_id = 'my-vocab' OR is_favorite = 1 ORDER BY created_at DESC`)
+      .all<Record<string, unknown>>(),
+    db
+      .prepare(
+        `SELECT deck_id, chapter_id, group_id, is_completed, completed_count, mistake_count, last_practiced_at, next_review_at
+         FROM grammar_group_progress
+         WHERE mistake_count > 0 AND group_id != chapter_id
+         ORDER BY mistake_count DESC, COALESCE(last_practiced_at, '') DESC
+         LIMIT 120`
+      )
+      .all<Record<string, unknown>>(),
+  ]);
 
-  const favWordsRes = await db
-    .prepare(`SELECT * FROM vocab_items WHERE book_id = 'my-vocab' OR is_favorite = 1 ORDER BY created_at DESC`)
-    .all<Record<string, unknown>>();
-
-  const items = (rowsRes.results || []).map((r) => ({
-    sentenceId: String(r.sentence_id),
-    lessonId: String(r.lesson_id),
-    courseId: String(r.course_id),
-    courseTitle: String(r.course_title),
-    lessonTitle: String(r.lesson_title),
-    originalText: String(r.original_text),
-    translationCN: String(r.translation_cn),
-    fragments: safeJsonParse(String(r.fragments_json), []),
-    wordAnalysis: safeJsonParse(String(r.word_analysis_json), []),
-    grammarNotes: safeJsonParse(String(r.grammar_notes_json), { tense: '', structure: '', points: [] }),
-    isMistake: Boolean(r.is_mistake),
-    isMastered: Boolean(r.is_mastered),
-    isFavorite: Boolean(r.is_favorite),
-    mistakeCount: Number(r.mistake_count || 0),
-    lastPracticedAt: r.last_practiced_at ? String(r.last_practiced_at) : null,
-  }));
+  const items = (rowsRes.results || []).map((r) => {
+    const nextReviewAt = r.next_review_at ? String(r.next_review_at) : null;
+    const isMistake = Boolean(r.is_mistake);
+    const isMastered = Boolean(r.is_mastered);
+    const isDue = isMistake && !isMastered && (!nextReviewAt || nextReviewAt <= nowIso);
+    return {
+      sentenceId: String(r.sentence_id),
+      lessonId: String(r.lesson_id),
+      courseId: String(r.course_id),
+      courseTitle: String(r.course_title),
+      lessonTitle: String(r.lesson_title),
+      originalText: String(r.original_text),
+      translationCN: String(r.translation_cn),
+      fragments: safeJsonParse(String(r.fragments_json), []),
+      wordAnalysis: safeJsonParse(String(r.word_analysis_json), []),
+      grammarNotes: safeJsonParse(String(r.grammar_notes_json), { tense: '', structure: '', points: [] }),
+      isMistake,
+      isMastered,
+      isFavorite: Boolean(r.is_favorite),
+      mistakeCount: Number(r.mistake_count || 0),
+      reviewStreak: Number(r.review_streak || 0),
+      nextReviewAt,
+      isDue,
+      lastPracticedAt: r.last_practiced_at ? String(r.last_practiced_at) : null,
+    };
+  });
 
   const favoriteWords = (favWordsRes.results || []).map((w) => ({
     id: String(w.id),
     word: String(w.word),
+    bookId: String(w.book_id || 'my-vocab'),
     ipaUs: String(w.ipa_us || ''),
     ipaUk: String(w.ipa_uk || ''),
     pos: String(w.pos || ''),
     meaningCn: String(w.meaning_cn || ''),
     exampleEn: String(w.example_en || ''),
     exampleCn: String(w.example_cn || ''),
+    isFavorite: Boolean(w.is_favorite || w.book_id === 'my-vocab'),
     masteryLevel: Number(w.mastery_level || 0),
+    mistakeCount: Number(w.mistake_count || 0),
+  }));
+
+  const grammarMistakes = (grammarMistakesRes.results || []).map((g) => ({
+    deckId: String(g.deck_id),
+    chapterId: String(g.chapter_id),
+    groupId: String(g.group_id),
+    isCompleted: Boolean(g.is_completed),
+    completedCount: Number(g.completed_count || 0),
+    mistakeCount: Number(g.mistake_count || 0),
+    lastPracticedAt: g.last_practiced_at ? String(g.last_practiced_at) : null,
+    nextReviewAt: g.next_review_at ? String(g.next_review_at) : null,
   }));
 
   const activeMistakes = items.filter((i) => i.isMistake && !i.isMastered);
+  const dueMistakes = activeMistakes.filter((i) => i.isDue);
   const masteredMistakes = items.filter((i) => i.isMistake && i.isMastered);
   const favSentences = items.filter((i) => i.isFavorite);
   const totalMistakes = activeMistakes.length + masteredMistakes.length;
@@ -999,16 +1362,18 @@ app.get('/api/mistakes', async (c) => {
 
   return c.json({
     summary: {
-      totalCollected: items.length + favoriteWords.length,
-      dueToday: activeMistakes.length,
+      totalCollected: items.length + favoriteWords.length + grammarMistakes.length,
+      dueToday: dueMistakes.length,
       masteredCount: masteredMistakes.length,
       masteryRate,
       mistakeCount: activeMistakes.length,
       favoriteSentenceCount: favSentences.length,
       favoriteWordCount: favoriteWords.length,
+      grammarMistakeCount: grammarMistakes.length,
     },
     items,
     favoriteWords,
+    grammarMistakes,
   });
 });
 
@@ -1178,14 +1543,18 @@ app.post('/api/vocab', async (c) => {
 
 app.patch('/api/vocab/:id', async (c) => {
   const id = c.req.param('id');
-  const body = await c.req.json<{ masteryLevel?: number; isFavorite?: boolean; incrementMistake?: boolean }>();
+  const body = await c.req
+    .json<{ masteryLevel?: number; isFavorite?: boolean; incrementMistake?: boolean }>()
+    .catch(() => null);
+  if (!body) return c.json({ error: '无效参数' }, 400);
   const now = new Date().toISOString();
-  const today = getTodayDateString();
+  const today = getTodayDateString((n) => c.req.header(n));
 
   const before = await c.env.DB.prepare(`SELECT last_reviewed_at FROM vocab_items WHERE id = ?`)
     .bind(id)
     .first<{ last_reviewed_at: string | null }>();
-  const isFirstLearn = !before?.last_reviewed_at;
+  if (!before) return c.json({ error: '生词记录不存在' }, 404);
+  const isFirstLearn = !before.last_reviewed_at;
   const didStudyEvent = typeof body.masteryLevel === 'number' || Boolean(body.incrementMistake);
 
   if (typeof body.masteryLevel === 'number') {
@@ -1238,81 +1607,92 @@ app.delete('/api/vocab/:id', async (c) => {
 
 app.get('/api/vocab/dashboard', async (c) => {
   const db = c.env.DB;
-  const today = getTodayDateString();
+  const today = getTodayDateString((n) => c.req.header(n));
   const nowIso = new Date().toISOString();
 
-  const plansRes = await db
-    .prepare(`SELECT * FROM vocab_plans WHERE is_active = 1 ORDER BY COALESCE(last_studied_at, created_at) DESC`)
-    .all<{
-      id: string;
-      book_id: string;
-      book_title: string;
-      category: string;
-      cover_theme: string;
-      total_words: number;
-      daily_goal: number;
-      created_at: string;
-      last_studied_at: string | null;
-    }>();
-
-  const planRows = plansRes.results || [];
-  const plans = [];
-
-  for (const p of planRows) {
-    const progStats = await db
+  const [plansRes, aggStatsRes] = await Promise.all([
+    db
+      .prepare(`SELECT * FROM vocab_plans WHERE is_active = 1 ORDER BY COALESCE(last_studied_at, created_at) DESC`)
+      .all<{
+        id: string;
+        book_id: string;
+        book_title: string;
+        category: string;
+        cover_theme: string;
+        total_words: number;
+        daily_goal: number;
+        created_at: string;
+        last_studied_at: string | null;
+      }>(),
+    // Single aggregated GROUP BY query replaces N+1 loop!
+    db
       .prepare(
         `SELECT
-           COUNT(*) AS learned_count,
-           COALESCE(SUM(CASE WHEN is_mastered = 1 OR mastery_level >= 2 THEN 1 ELSE 0 END), 0) AS mastered_count,
-           COALESCE(SUM(CASE WHEN first_learned_date = ? THEN 1 ELSE 0 END), 0) AS today_new_count,
-           COALESCE(SUM(CASE WHEN last_reviewed_date = ? AND first_learned_date < ? THEN 1 ELSE 0 END), 0) AS today_rev_count,
-           COALESCE(SUM(CASE WHEN (first_learned_date < ? AND (next_review_at IS NULL OR next_review_at <= ?)) OR (wrong_count > 0 AND is_mastered = 0) THEN 1 ELSE 0 END), 0) AS due_review_count,
-           COUNT(DISTINCT last_reviewed_date) AS active_days
+           plan_id,
+           SUM(CASE WHEN COALESCE(is_ignored, 0) = 0 THEN 1 ELSE 0 END) AS learned_count,
+           SUM(CASE WHEN COALESCE(is_ignored, 0) = 1 THEN 1 ELSE 0 END) AS ignored_count,
+           SUM(CASE WHEN COALESCE(is_ignored, 0) = 0 AND (is_mastered = 1 OR mastery_level >= 2) THEN 1 ELSE 0 END) AS mastered_count,
+           SUM(CASE WHEN COALESCE(is_ignored, 0) = 0 AND first_learned_date = ? THEN 1 ELSE 0 END) AS today_new_count,
+           SUM(CASE WHEN COALESCE(is_ignored, 0) = 0 AND last_reviewed_date = ? AND first_learned_date < ? THEN 1 ELSE 0 END) AS today_rev_count,
+           SUM(CASE WHEN COALESCE(is_ignored, 0) = 0 AND (next_review_at IS NULL OR next_review_at <= ?) AND (first_learned_date < ? OR mastery_level = 0) THEN 1 ELSE 0 END) AS due_review_count,
+           COUNT(DISTINCT CASE WHEN COALESCE(is_ignored, 0) = 0 THEN last_reviewed_date ELSE NULL END) AS active_days
          FROM vocab_word_progress
-         WHERE plan_id = ? AND COALESCE(is_ignored, 0) = 0`
+         GROUP BY plan_id`
       )
-      .bind(today, today, today, today, nowIso, p.id)
-      .first<{
+      .bind(today, today, today, nowIso, today)
+      .all<{
+        plan_id: string;
         learned_count: number;
+        ignored_count: number;
         mastered_count: number;
         today_new_count: number;
         today_rev_count: number;
         due_review_count: number;
         active_days: number;
-      }>();
+      }>(),
+  ]);
 
-    const learnedCount = progStats?.learned_count || 0;
-    const masteredCount = progStats?.mastered_count || 0;
-    const todayLearnedCount = progStats?.today_new_count || 0;
-    const todayReviewedCount = progStats?.today_rev_count || 0;
-    const dueReviewCount = progStats?.due_review_count || 0;
-    const remainingWords = Math.max(0, p.total_words - learnedCount);
+  const statsByPlan = new Map((aggStatsRes.results || []).map((r) => [r.plan_id, r]));
+  const planRows = plansRes.results || [];
+  const plans = planRows.map((p) => {
+    const progStats = statsByPlan.get(p.id);
+    const learnedCount = Number(progStats?.learned_count || 0);
+    const ignoredCount = Number(progStats?.ignored_count || 0);
+    const effectiveTotalWords = Math.max(learnedCount, Math.max(0, p.total_words - ignoredCount));
+    const masteredCount = Number(progStats?.mastered_count || 0);
+    const todayLearnedCount = Number(progStats?.today_new_count || 0);
+    const todayReviewedCount = Number(progStats?.today_rev_count || 0);
+    const dueReviewCount = Number(progStats?.due_review_count || 0);
+    const remainingWords = Math.max(0, effectiveTotalWords - learnedCount);
     const daysRemaining = p.daily_goal > 0 ? Math.ceil(remainingWords / p.daily_goal) : 0;
-    const finishDate = new Date();
-    finishDate.setDate(finishDate.getDate() + Math.max(0, daysRemaining));
-    const estimatedFinishDate = `${finishDate.getMonth() + 1}月${finishDate.getDate()}日`;
+    const finishKey = addDaysToDateKey(today, Math.max(0, daysRemaining));
+    const [, fm, fd] = finishKey.split('-').map(Number);
+    const estimatedFinishDate = `${fm}月${fd}日`;
 
-    plans.push({
+    return {
       id: p.id,
       bookId: p.book_id,
       bookTitle: p.book_title,
       category: p.category,
       coverTheme: p.cover_theme || 'blue',
-      totalWords: p.total_words,
+      totalWords: effectiveTotalWords,
       dailyGoal: p.daily_goal,
       learnedCount,
       masteredCount,
       todayLearnedCount,
       todayReviewedCount,
       dueReviewCount,
-      progressPercent: p.total_words > 0 ? Number(((learnedCount / p.total_words) * 100).toFixed(1)) : 0,
+      progressPercent:
+        effectiveTotalWords > 0
+          ? Number(((learnedCount / effectiveTotalWords) * 100).toFixed(1))
+          : 0,
       daysRemaining,
       estimatedFinishDate,
-      studyDays: progStats?.active_days || 0,
+      studyDays: Number(progStats?.active_days || 0),
       createdAt: p.created_at,
       lastStudiedAt: p.last_studied_at,
-    });
-  }
+    };
+  });
 
   const logsRes = await db
     .prepare(
@@ -1325,19 +1705,7 @@ app.get('/api/vocab/dashboard', async (c) => {
 
   const vocabLogs = logsRes.results || [];
   const vocabDates = new Set(vocabLogs.map((l) => l.study_date));
-  let streakDays = 0;
-  const vCursor = new Date();
-  for (let i = 0; i < 365; i++) {
-    const key = `${vCursor.getFullYear()}-${String(vCursor.getMonth() + 1).padStart(2, '0')}-${String(vCursor.getDate()).padStart(2, '0')}`;
-    if (vocabDates.has(key)) {
-      streakDays++;
-      vCursor.setDate(vCursor.getDate() - 1);
-    } else if (i === 0) {
-      vCursor.setDate(vCursor.getDate() - 1);
-    } else {
-      break;
-    }
-  }
+  const streakDays = computeStreakDays(vocabDates, today);
 
   const uniqueLearnedRow = await db
     .prepare(`SELECT COUNT(DISTINCT LOWER(word)) AS cnt FROM vocab_word_progress WHERE COALESCE(is_ignored, 0) = 0`)
@@ -1455,6 +1823,7 @@ app.delete('/api/vocab/plans/:id', async (c) => {
   const id = c.req.param('id');
   await c.env.DB.batch([
     c.env.DB.prepare(`DELETE FROM vocab_word_progress WHERE plan_id = ?`).bind(id),
+    c.env.DB.prepare(`DELETE FROM vocab_sessions WHERE plan_id = ?`).bind(id),
     c.env.DB.prepare(`DELETE FROM vocab_plans WHERE id = ?`).bind(id),
   ]);
   return c.json({ ok: true });
@@ -1463,7 +1832,7 @@ app.delete('/api/vocab/plans/:id', async (c) => {
 app.get('/api/vocab/plans/:id/progress', async (c) => {
   const db = c.env.DB;
   const planId = c.req.param('id');
-  const today = getTodayDateString();
+  const today = getTodayDateString((n) => c.req.header(n));
   const nowIso = new Date().toISOString();
 
   const plan = await db
@@ -1505,8 +1874,8 @@ app.get('/api/vocab/plans/:id/progress', async (c) => {
   const dueReviewWords = activeRows
     .filter(
       (r) =>
-        (r.first_learned_date < today && (!r.next_review_at || r.next_review_at <= nowIso)) ||
-        (r.wrong_count > 0 && r.is_mastered === 0)
+        (!r.next_review_at || r.next_review_at <= nowIso) &&
+        (r.first_learned_date < today || r.mastery_level === 0)
     )
     .map((r) => r.word);
   const ignoredWords = ignoredRows.map((r) => r.word);
@@ -1544,7 +1913,7 @@ app.post('/api/vocab/plans/:id/ignore', async (c) => {
   const cleanWord = body.word?.trim();
   if (!cleanWord) return c.json({ error: '单词不能为空' }, 400);
 
-  const today = getTodayDateString();
+  const today = getTodayDateString((n) => c.req.header(n));
   const nowIso = new Date().toISOString();
 
   const existing = await db
@@ -1598,7 +1967,7 @@ app.post('/api/vocab/plans/:id/word-result', async (c) => {
   const cleanWord = body.word?.trim();
   if (!cleanWord) return c.json({ error: '单词不能为空' }, 400);
 
-  const today = getTodayDateString();
+  const today = getTodayDateString((n) => c.req.header(n));
   const now = new Date();
   const nowIso = now.toISOString();
 
@@ -1613,9 +1982,13 @@ app.post('/api/vocab/plans/:id/word-result', async (c) => {
     }>();
 
   const isBrandNew = !existing;
+  // Credit as words_new on the first successful pass of a word learned today (even after a typo retry!)
+  const countsAsNewCompletion =
+    body.correct &&
+    (isBrandNew || (existing.first_learned_date === today && (existing.correct_count || 0) === 0));
   const prevLevel = existing?.mastery_level || 0;
   const nextLevel = body.correct ? Math.min(5, prevLevel + 1) : Math.max(0, prevLevel - 1);
-  const isMastered = nextLevel >= 2 ? 1 : 0;
+  const isMastered = nextLevel >= 3 ? 1 : 0;
 
   // Spaced repetition intervals (days): L0->0, L1->1, L2->3, L3->7, L4->15, L5->30
   const intervals = [0, 1, 3, 7, 15, 30];
@@ -1672,9 +2045,12 @@ app.post('/api/vocab/plans/:id/word-result', async (c) => {
   await db.prepare(`UPDATE vocab_plans SET last_studied_at = ? WHERE id = ?`).bind(nowIso, planId).run();
 
   // Sync to study_logs so HomePage 词汇学习 & 学习日历 stay live
-  const addSec = Math.max(0, Math.min(180, Math.round(body.durationSeconds || 8)));
-  const addNew = isBrandNew && body.correct ? 1 : 0;
-  const addRev = !isBrandNew && body.correct ? 1 : 0;
+  const addSec =
+    typeof body.durationSeconds === 'number'
+      ? Math.max(0, Math.min(180, Math.round(body.durationSeconds)))
+      : 0;
+  const addNew = countsAsNewCompletion ? 1 : 0;
+  const addRev = !countsAsNewCompletion && body.correct ? 1 : 0;
   if (addNew > 0 || addRev > 0 || addSec > 0) {
     await db
       .prepare(
@@ -1771,7 +2147,7 @@ app.post('/api/vocab/sessions', async (c) => {
   }
 
   const id = `vs-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  const today = getTodayDateString();
+  const today = getTodayDateString((n) => c.req.header(n));
   const nowIso = new Date().toISOString();
 
   await db
@@ -1815,6 +2191,9 @@ app.get('/api/dict/explore', async (c) => {
       exampleEn: String(w.example_en || ''),
       exampleCn: String(w.example_cn || ''),
       bookId: String(w.book_id),
+      isFavorite: Boolean(w.is_favorite || w.book_id === 'my-vocab'),
+      masteryLevel: Number(w.mastery_level || 0),
+      mistakeCount: Number(w.mistake_count || 0),
     })),
   });
 });
@@ -1823,6 +2202,7 @@ app.get('/api/dict/lookup', async (c) => {
   const word = c.req.query('word') || '';
   try {
     const result = await lookupWord(word, c.env.DB);
+    c.header('Cache-Control', 'private, max-age=300');
     return c.json(result);
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : '查词失败' }, 400);
@@ -1835,8 +2215,230 @@ app.get('/api/tts', async (c) => {
   const accent = c.req.query('accent') === 'uk' ? 'uk' : 'us';
   const engine = c.req.query('engine') || undefined;
   const voice = c.req.query('voice') || undefined;
-  const settings = await getSettings(c.env.DB);
+  const settings = await getSettings(c.env.DB, c.env.SETTINGS_ENCRYPTION_KEY);
   return synthesizeSpeech(text, accent, settings, c.req.url, c.env, { engine, voice });
+});
+
+// ENEN TTS R2 Status + Quota Info
+app.get('/api/tts/enen/status', async (c) => {
+  const settings = await getSettings(c.env.DB, c.env.SETTINGS_ENCRYPTION_KEY);
+  const forceSync = c.req.query('sync') === '1';
+  let usage = await getR2TrackedUsage(c.env.DB);
+  if (c.env.TTS_BUCKET && (forceSync || !usage.updatedAt)) {
+    usage = await syncR2UsageFromBucket(c.env);
+  }
+  const settingsOrigin = (settings.enenRemoteTtsUrl || '').trim();
+  const envOrigin = (c.env.ENEN_TTS_ORIGIN || '').trim();
+  const activeOrigin = settingsOrigin || envOrigin;
+  const hasRemoteToken = Boolean(
+    (settings.enenRemoteTtsToken || '').trim() || (c.env.ENEN_TTS_TOKEN || '').trim()
+  );
+  return c.json({
+    r2Bound: Boolean(c.env.TTS_BUCKET),
+    r2TrackedBytes: usage.totalBytes,
+    r2ObjectCount: usage.objectCount,
+    r2LimitBytes: R2_MAX_SAFE_BYTES,
+    r2UpdatedAt: usage.updatedAt,
+    remoteConfigured: Boolean(activeOrigin),
+    remoteOrigin: activeOrigin,
+    hasRemoteToken,
+    remoteSource: settingsOrigin ? 'settings' : envOrigin ? 'env' : 'none',
+  });
+});
+
+// ENEN TTS R2 / Remote Execution Endpoint (supports single-RTT coalesced step='auto' for R2 -> Remote!)
+app.post('/api/tts/enen', async (c) => {
+  const body = await c.req
+    .json<{
+      text?: string;
+      voice?: string;
+      speed?: number;
+      step?: 'r2' | 'remote' | 'auto';
+      saveToR2?: boolean;
+    }>()
+    .catch(() => null);
+  const cleanText = (body?.text || '').trim().slice(0, 600);
+  if (!cleanText || !/[A-Za-z]/.test(cleanText)) {
+    return c.json({ ok: false, reason: 'invalid-text', detail: '缺少有效的英文文本' }, 400);
+  }
+  const voice = (body?.voice || 'ENEN-US').trim();
+  const speed = Number(Math.max(0.5, Math.min(2.0, Number(body?.speed) || 1.0)).toFixed(2));
+  const step = body?.step === 'r2' || body?.step === 'remote' ? body.step : 'auto';
+  const shouldSaveToR2 = body?.saveToR2 !== false;
+  const { key } = await computeEnenR2Key(voice, cleanText, speed);
+
+  if (step === 'r2' || step === 'auto') {
+    if (!c.env.TTS_BUCKET) {
+      if (step === 'r2') {
+        return c.json(
+          { ok: false, reason: 'r2-unbound', detail: '未绑定 Cloudflare R2 (TTS_BUCKET)' },
+          200
+        );
+      }
+    } else {
+      const r2Resp = await fetchEnenFromR2(c.env, key, c.req.url);
+      if (r2Resp) return r2Resp;
+      if (step === 'r2') {
+        return c.json({ ok: false, reason: 'r2-miss', detail: 'R2 尚未缓存该句音频' }, 200);
+      }
+    }
+  }
+
+  const settings = await getSettings(c.env.DB, c.env.SETTINGS_ENCRYPTION_KEY);
+  const remoteOrigin = (settings.enenRemoteTtsUrl || c.env.ENEN_TTS_ORIGIN || '').trim();
+  const remoteToken = (settings.enenRemoteTtsToken || c.env.ENEN_TTS_TOKEN || '').trim();
+  if (!remoteOrigin) {
+    return c.json(
+      { ok: false, reason: 'remote-unconfigured', detail: '未配置远端 ENEN TTS 地址（Modal / Colab / 云端隧道）' },
+      200
+    );
+  }
+
+  const remoteRes = await synthesizeEnenFromRemote({
+    origin: remoteOrigin,
+    token: remoteToken,
+    text: cleanText,
+    voice,
+    speed,
+  });
+
+  if (!remoteRes.ok) {
+    return c.json(
+      { ok: false, reason: 'remote-error', detail: remoteRes.error },
+      remoteRes.status >= 400 && remoteRes.status < 600 ? (remoteRes.status as 502) : 502
+    );
+  }
+
+  // Lazily write synthesized audio into R2 (9.5 GB ceiling) + Cloudflare Edge Cache in background (0ms added latency!)
+  if (c.env.TTS_BUCKET && shouldSaveToR2) {
+    const r2Copy = remoteRes.audioBuf.slice(0);
+    const edgeCopy = remoteRes.audioBuf.slice(0);
+    const cacheJob = Promise.all([
+      putEnenAudioToR2(c.env, key, r2Copy, {
+        voice,
+        textPreview: cleanText,
+      }),
+      cacheEnenEdgeResponse(key, c.req.url, edgeCopy),
+    ]).catch(() => undefined);
+    try {
+      c.executionCtx.waitUntil(cacheJob);
+    } catch {
+      void cacheJob;
+    }
+  }
+
+  return new Response(remoteRes.audioBuf, {
+    status: 200,
+    headers: {
+      'Content-Type': 'audio/mpeg',
+      'Cache-Control': 'public, max-age=86400',
+      'X-ENEN-Source': 'remote',
+      'X-ENEN-R2-Key': key,
+    },
+  });
+});
+
+// Lightweight non-blocking remote GPU pre-warm ping (wakes sleeping Modal containers before first play!)
+app.post('/api/tts/enen/warm', async (c) => {
+  const settings = await getSettings(c.env.DB, c.env.SETTINGS_ENCRYPTION_KEY);
+  const remoteOrigin = (settings.enenRemoteTtsUrl || c.env.ENEN_TTS_ORIGIN || '').trim().replace(/\/+$/, '');
+  const remoteToken = (settings.enenRemoteTtsToken || c.env.ENEN_TTS_TOKEN || '').trim();
+  if (!remoteOrigin) {
+    return c.json({ ok: true, warmed: false });
+  }
+  const headers: Record<string, string> = {};
+  if (remoteToken) headers.Authorization = `Bearer ${remoteToken}`;
+  const warmJob = fetch(`${remoteOrigin}/health`, {
+    method: 'GET',
+    headers,
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => undefined);
+  try {
+    c.executionCtx.waitUntil(warmJob);
+  } catch {
+    void warmJob;
+  }
+  return c.json({ ok: true, warmed: true });
+});
+
+// Lazy upload of locally synthesized ENEN MP3 into R2 (9.5 GB hard ceiling enforced)
+app.post('/api/tts/enen/r2-cache', async (c) => {
+  if (!c.env.TTS_BUCKET) {
+    return c.json({ ok: false, cached: false, reason: 'r2-unbound' });
+  }
+  const text = (c.req.query('text') || '').trim().slice(0, 600);
+  const voice = (c.req.query('voice') || 'ENEN-US').trim();
+  const speed = Number(Math.max(0.5, Math.min(2.0, Number(c.req.query('speed')) || 1.0)).toFixed(2));
+  if (!text) {
+    return c.json({ ok: false, cached: false, reason: 'empty-text' }, 400);
+  }
+  const buf = await c.req.arrayBuffer();
+  const { key } = await computeEnenR2Key(voice, text, speed);
+  const res = await putEnenAudioToR2(c.env, key, buf, { voice, textPreview: text });
+  return c.json({
+    ok: !res.quotaBlocked,
+    cached: res.cached,
+    quotaBlocked: Boolean(res.quotaBlocked),
+    totalBytes: res.totalBytes ?? 0,
+    limitBytes: R2_MAX_SAFE_BYTES,
+    key,
+  });
+});
+
+// Server-side health test for Remote ENEN TTS (avoids browser CORS + resolves masked Bearer Token)
+app.post('/api/tts/enen/test', async (c) => {
+  const body = await c.req.json<{ url?: string; token?: string }>().catch(() => ({} as { url?: string; token?: string }));
+  const settings = await getSettings(c.env.DB, c.env.SETTINGS_ENCRYPTION_KEY);
+  const targetUrl = (
+    body?.url !== undefined ? body.url : settings.enenRemoteTtsUrl || c.env.ENEN_TTS_ORIGIN || ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const resolvedToken =
+    body?.token !== undefined && !isMaskedSecretPlaceholder(body.token)
+      ? body.token.trim()
+      : (settings.enenRemoteTtsToken || c.env.ENEN_TTS_TOKEN || '').trim();
+
+  if (!targetUrl) {
+    return c.json({ online: false, voices: [], error: '请先填写远端 ENEN TTS 服务地址（例如 Colab 隧道 URL）' });
+  }
+  try {
+    const parsed = new URL(targetUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return c.json({ online: false, voices: [], error: '地址必须以 http:// 或 https:// 开头' });
+    }
+  } catch {
+    return c.json({ online: false, voices: [], error: '远端地址格式无效' });
+  }
+
+  const headers: Record<string, string> = {};
+  if (resolvedToken) headers.Authorization = `Bearer ${resolvedToken}`;
+  const t0 = Date.now();
+  try {
+    const resp = await fetch(`${targetUrl}/health`, {
+      method: 'GET',
+      headers,
+      signal: AbortSignal.timeout(8000),
+    });
+    const latencyMs = Date.now() - t0;
+    if (!resp.ok) {
+      return c.json({
+        online: false,
+        voices: [],
+        latencyMs,
+        error: resp.status === 401 || resp.status === 403 ? 'Token 鉴权失败 (401/403)' : `HTTP ${resp.status}`,
+      });
+    }
+    const data = (await resp.json().catch(() => ({}))) as { status?: string; voices?: string[] };
+    const voices = Array.isArray(data.voices) && data.voices.length > 0 ? data.voices : ['ENEN-US', 'ENEN-UK'];
+    return c.json({ online: true, voices, latencyMs, testedUrl: targetUrl });
+  } catch (err) {
+    return c.json({
+      online: false,
+      voices: [],
+      error: err instanceof Error ? err.message : '无法连接远端 ENEN TTS 服务',
+    });
+  }
 });
 
 // AI Presets, Live Model Fetch, Connection Test, Sentence Parsing
@@ -1847,28 +2449,58 @@ app.get('/api/ai/presets', (c) => {
   });
 });
 
+function resolveProviderRequestConfig(
+  settings: AppSettingsData,
+  override?: Partial<AIRequestConfig>
+): AIRequestConfig {
+  const provider = override?.provider || settings.aiProvider;
+  const savedForProvider = settings.aiProviderConfigs?.[provider];
+  const isSameAsActive = provider === settings.aiProvider;
+  const overrideApiKey =
+    override?.apiKey !== undefined && !isMaskedSecretPlaceholder(override.apiKey)
+      ? override.apiKey
+      : undefined;
+  return {
+    provider,
+    baseUrl:
+      override?.baseUrl !== undefined
+        ? override.baseUrl
+        : savedForProvider?.baseUrl !== undefined
+          ? savedForProvider.baseUrl
+          : isSameAsActive
+            ? settings.aiBaseUrl
+            : '',
+    apiKey:
+      overrideApiKey !== undefined
+        ? overrideApiKey
+        : savedForProvider?.apiKey !== undefined
+          ? savedForProvider.apiKey
+          : isSameAsActive
+            ? settings.aiApiKey
+            : '',
+    model:
+      override?.model !== undefined
+        ? override.model
+        : savedForProvider?.model !== undefined
+          ? savedForProvider.model
+          : isSameAsActive
+            ? settings.aiModel
+            : '',
+  };
+}
+
 app.post('/api/ai/models', async (c) => {
   const body = await c.req.json<AIRequestConfig>();
-  const settings = await getSettings(c.env.DB);
-  const config: AIRequestConfig = {
-    provider: body.provider || settings.aiProvider,
-    baseUrl: body.baseUrl !== undefined ? body.baseUrl : settings.aiBaseUrl,
-    apiKey: body.apiKey !== undefined ? body.apiKey : settings.aiApiKey,
-    model: body.model !== undefined ? body.model : settings.aiModel,
-  };
+  const settings = await getSettings(c.env.DB, c.env.SETTINGS_ENCRYPTION_KEY);
+  const config = resolveProviderRequestConfig(settings, body);
   const result = await fetchProviderModels(config);
   return c.json(result);
 });
 
 app.post('/api/ai/test', async (c) => {
   const body = await c.req.json<AIRequestConfig>();
-  const settings = await getSettings(c.env.DB);
-  const config: AIRequestConfig = {
-    provider: body.provider || settings.aiProvider,
-    baseUrl: body.baseUrl !== undefined ? body.baseUrl : settings.aiBaseUrl,
-    apiKey: body.apiKey !== undefined ? body.apiKey : settings.aiApiKey,
-    model: body.model !== undefined ? body.model : settings.aiModel,
-  };
+  const settings = await getSettings(c.env.DB, c.env.SETTINGS_ENCRYPTION_KEY);
+  const config = resolveProviderRequestConfig(settings, body);
   const result = await testAIConnection(config, c.env);
   return c.json(result);
 });
@@ -1879,13 +2511,8 @@ app.post('/api/ai/parse-sentences', async (c) => {
     config?: AIRequestConfig;
   }>();
 
-  const settings = await getSettings(c.env.DB);
-  const config: AIRequestConfig = {
-    provider: body.config?.provider || settings.aiProvider,
-    baseUrl: body.config?.baseUrl !== undefined ? body.config.baseUrl : settings.aiBaseUrl,
-    apiKey: body.config?.apiKey !== undefined ? body.config.apiKey : settings.aiApiKey,
-    model: body.config?.model !== undefined ? body.config.model : settings.aiModel,
-  };
+  const settings = await getSettings(c.env.DB, c.env.SETTINGS_ENCRYPTION_KEY);
+  const config = resolveProviderRequestConfig(settings, body.config);
 
   try {
     const result = await parseSentencesWithAI(body.rawText || '', config, c.env);
@@ -1961,7 +2588,7 @@ app.post('/api/courses/:courseId/lessons/generate-ai', async (c) => {
     .first<{ id: string; title: string; level: string }>();
   if (!course) return c.json({ error: '课程不存在' }, 404);
 
-  const settings = await getSettings(db);
+  const settings = await getSettings(db, c.env.SETTINGS_ENCRYPTION_KEY);
   const config: AIRequestConfig = {
     provider: settings.aiProvider,
     baseUrl: settings.aiBaseUrl,
@@ -2140,7 +2767,7 @@ app.post('/api/lessons/:lessonId/expand-ai', async (c) => {
   const existingTexts = existingRows.map((r) => r.original_text);
   let nextOrder = existingRows.reduce((max, r) => Math.max(max, r.order_index), 0) + 1;
 
-  const settings = await getSettings(db);
+  const settings = await getSettings(db, c.env.SETTINGS_ENCRYPTION_KEY);
   const config: AIRequestConfig = {
     provider: settings.aiProvider,
     baseUrl: settings.aiBaseUrl,
@@ -2238,6 +2865,7 @@ app.get('/api/grammar/progress', async (c) => {
   > = {};
 
   let completedGroups = 0;
+  let completedChapters = 0;
   let completedSentences = 0;
   let totalCompletions = 0;
   let totalMistakes = 0;
@@ -2245,7 +2873,11 @@ app.get('/api/grammar/progress', async (c) => {
   for (const row of rowsRes.results || []) {
     const ids = safeJsonParse<string[]>(row.completed_sentences_json, []);
     const isCompleted = row.is_completed === 1;
-    if (isCompleted) completedGroups++;
+    const isChapterRecord = row.group_id === row.chapter_id;
+    if (isCompleted) {
+      if (isChapterRecord) completedChapters++;
+      else completedGroups++;
+    }
     completedSentences += ids.length;
     totalCompletions += row.completed_count || 0;
     totalMistakes += row.mistake_count || 0;
@@ -2265,6 +2897,7 @@ app.get('/api/grammar/progress', async (c) => {
     progress,
     summary: {
       completedGroups,
+      completedChapters,
       completedSentences,
       totalCompletions,
       totalMistakes,
@@ -2274,16 +2907,19 @@ app.get('/api/grammar/progress', async (c) => {
 
 app.post('/api/grammar/progress', async (c) => {
   const db = c.env.DB;
-  const body = await c.req.json<{
-    deckId?: string;
-    chapterId?: string;
-    groupId?: string;
-    completedSentenceIds?: string[];
-    isGroupCompleted?: boolean;
-    incrementGroupCompletion?: boolean;
-    mistakeDelta?: number;
-    durationSeconds?: number;
-  }>();
+  const body = await c.req
+    .json<{
+      deckId?: string;
+      chapterId?: string;
+      groupId?: string;
+      completedSentenceIds?: string[];
+      isGroupCompleted?: boolean;
+      incrementGroupCompletion?: boolean;
+      mistakeDelta?: number;
+      durationSeconds?: number;
+    }>()
+    .catch(() => null);
+  if (!body) return c.json({ error: '无效请求体' }, 400);
 
   const deckId = (body.deckId || 'confusing-words').trim();
   const chapterId = (body.chapterId || 'ch1').trim();
@@ -2293,7 +2929,7 @@ app.post('/api/grammar/progress', async (c) => {
   }
 
   const now = new Date().toISOString();
-  const today = getTodayDateString();
+  const today = getTodayDateString((n) => c.req.header(n));
   const completedIds = Array.isArray(body.completedSentenceIds)
     ? Array.from(new Set(body.completedSentenceIds.filter((s) => typeof s === 'string')))
     : [];
@@ -2304,7 +2940,7 @@ app.post('/api/grammar/progress', async (c) => {
 
   const existing = await db
     .prepare(
-      `SELECT completed_sentences_json, is_completed, completed_count, mistake_count
+      `SELECT completed_sentences_json, is_completed, completed_count, mistake_count, mastery_level
        FROM grammar_group_progress
        WHERE deck_id = ? AND group_id = ?`
     )
@@ -2314,6 +2950,7 @@ app.post('/api/grammar/progress', async (c) => {
       is_completed: number;
       completed_count: number;
       mistake_count: number;
+      mastery_level?: number;
     }>();
 
   const mergedIds = Array.from(
@@ -2322,19 +2959,32 @@ app.post('/api/grammar/progress', async (c) => {
   const nextIsCompleted = Math.max(existing?.is_completed || 0, isCompletedFlag);
   const nextCompletedCount = (existing?.completed_count || 0) + groupInc;
   const nextMistakeCount = (existing?.mistake_count || 0) + mistakeInc;
+  const prevMastery = Number(existing?.mastery_level || 0);
+  const nextMastery =
+    mistakeInc > 0
+      ? Math.max(0, prevMastery - 1)
+      : groupInc > 0
+        ? Math.min(5, prevMastery + 1)
+        : prevMastery;
+  const grammarIntervals = [1, 2, 4, 7, 15, 30];
+  const nextReviewAt = new Date(
+    Date.now() + grammarIntervals[Math.min(5, nextMastery)] * 86400 * 1000
+  ).toISOString();
 
   await db
     .prepare(
       `INSERT INTO grammar_group_progress
-       (deck_id, chapter_id, group_id, completed_sentences_json, is_completed, completed_count, mistake_count, last_practiced_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       (deck_id, chapter_id, group_id, completed_sentences_json, is_completed, completed_count, mistake_count, mastery_level, last_practiced_at, next_review_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(deck_id, group_id) DO UPDATE SET
          chapter_id = excluded.chapter_id,
          completed_sentences_json = excluded.completed_sentences_json,
          is_completed = excluded.is_completed,
          completed_count = excluded.completed_count,
          mistake_count = excluded.mistake_count,
-         last_practiced_at = excluded.last_practiced_at`
+         mastery_level = excluded.mastery_level,
+         last_practiced_at = excluded.last_practiced_at,
+         next_review_at = excluded.next_review_at`
     )
     .bind(
       deckId,
@@ -2344,11 +2994,13 @@ app.post('/api/grammar/progress', async (c) => {
       nextIsCompleted,
       nextCompletedCount,
       nextMistakeCount,
-      now
+      nextMastery,
+      now,
+      nextReviewAt
     )
     .run();
 
-  if (groupInc > 0 || durationInc > 0) {
+  if (groupInc > 0 || durationInc > 0 || mistakeInc > 0) {
     await db
       .prepare(
         `INSERT INTO study_logs
@@ -2379,7 +3031,7 @@ app.get('/api/grammar/decks', async (c) => {
   const [res, stateRes] = await Promise.all([
     db
       .prepare(
-        `SELECT id, title, subtitle, description, deck_type, mode_tag, category, cover_theme, chapters_json, created_at
+        `SELECT id, title, subtitle, description, deck_type, mode_tag, category, level, content_types_json, room_modes_json, cover_theme, chapters_json, created_at
          FROM custom_grammar_decks
          ORDER BY created_at DESC`
       )
@@ -2391,6 +3043,9 @@ app.get('/api/grammar/decks', async (c) => {
         deck_type: string;
         mode_tag: string;
         category: string;
+        level?: string;
+        content_types_json?: string;
+        room_modes_json?: string;
         cover_theme: string;
         chapters_json: string;
         created_at: string;
@@ -2442,21 +3097,29 @@ app.get('/api/grammar/decks', async (c) => {
     };
   }
 
-  const decks = (res.results || []).map((row) => ({
-    id: row.id,
-    title: row.title,
-    subtitle: row.subtitle || '',
-    description: row.description || '',
-    deckType: row.deck_type === 'reading' ? 'reading' : 'confusion',
-    modeTag: row.mode_tag || (row.deck_type === 'reading' ? '阅读' : '学习/阅读'),
-    category: row.category || (row.deck_type === 'reading' ? '语法阅读' : '易混辨析'),
-    coverTheme: row.cover_theme || 'custom-ai',
-    isCustom: true,
-    isJoined: Boolean(deckStates[row.id]?.isJoined),
-    joinedAt: deckStates[row.id]?.joinedAt || null,
-    chapters: safeJsonParse<Array<Record<string, unknown>>>(row.chapters_json, []),
-    createdAt: row.created_at,
-  }));
+  const decks = (res.results || []).map((row) => {
+    const isReading = row.deck_type === 'reading';
+    const defaultContentTypes = isReading ? ['article'] : ['word'];
+    const defaultRoomModes = isReading ? ['read'] : ['fill', 'read'];
+    return {
+      id: row.id,
+      title: row.title,
+      subtitle: row.subtitle || '',
+      description: row.description || '',
+      deckType: isReading ? 'reading' : 'confusion',
+      modeTag: row.mode_tag || (isReading ? '阅读' : '填空/阅读'),
+      category: row.category || '我的自建',
+      level: row.level || '中级',
+      contentTypes: safeJsonParse<string[]>(String(row.content_types_json || ''), defaultContentTypes),
+      roomModes: safeJsonParse<string[]>(String(row.room_modes_json || ''), defaultRoomModes),
+      coverTheme: row.cover_theme || 'custom-ai',
+      isCustom: true,
+      isJoined: Boolean(deckStates[row.id]?.isJoined),
+      joinedAt: deckStates[row.id]?.joinedAt || null,
+      chapters: safeJsonParse<Array<Record<string, unknown>>>(row.chapters_json, []),
+      createdAt: row.created_at,
+    };
+  });
 
   return c.json({ decks, deckStates });
 });
@@ -2769,7 +3432,7 @@ app.post('/api/grammar/generate-batch-ai', async (c) => {
     existingTitles?: string[];
   }>();
 
-  const settings = await getSettings(db);
+  const settings = await getSettings(db, c.env.SETTINGS_ENCRYPTION_KEY);
   const config: AIRequestConfig = {
     provider: settings.aiProvider,
     baseUrl: settings.aiBaseUrl,
@@ -2807,6 +3470,9 @@ app.post('/api/grammar/decks', async (c) => {
     deckType?: 'confusion' | 'reading';
     modeTag?: string;
     category?: string;
+    level?: string;
+    contentTypes?: string[];
+    roomModes?: string[];
     coverTheme?: string;
     chapters: Array<Record<string, unknown>>;
   }>();
@@ -2818,15 +3484,28 @@ app.post('/api/grammar/decks', async (c) => {
 
   const id = (body.id || `custom-grammar-${Date.now()}`).trim();
   const deckType = body.deckType === 'reading' ? 'reading' : 'confusion';
-  const modeTag = body.modeTag || (deckType === 'reading' ? '阅读' : '学习/阅读');
-  const category = body.category || (deckType === 'reading' ? '语法阅读' : '易混辨析');
+  const contentTypes =
+    Array.isArray(body.contentTypes) && body.contentTypes.length > 0
+      ? body.contentTypes
+      : deckType === 'reading'
+        ? ['article']
+        : ['word'];
+  const roomModes =
+    Array.isArray(body.roomModes) && body.roomModes.length > 0
+      ? body.roomModes
+      : deckType === 'reading'
+        ? ['read']
+        : ['fill', 'read'];
+  const level = body.level === '初级' || body.level === '高级' ? body.level : '中级';
+  const modeTag = body.modeTag || (deckType === 'reading' ? '阅读' : '填空/阅读');
+  const category = body.category || '我的自建';
   const coverTheme = body.coverTheme || (deckType === 'reading' ? 'daily-select' : 'custom-ai');
 
   await db
     .prepare(
       `INSERT INTO custom_grammar_decks
-       (id, title, subtitle, description, deck_type, mode_tag, category, cover_theme, chapters_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, title, subtitle, description, deck_type, mode_tag, category, level, content_types_json, room_modes_json, cover_theme, chapters_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -2836,6 +3515,9 @@ app.post('/api/grammar/decks', async (c) => {
       deckType,
       modeTag,
       category,
+      level,
+      JSON.stringify(contentTypes),
+      JSON.stringify(roomModes),
       coverTheme,
       JSON.stringify(body.chapters)
     )
@@ -2851,6 +3533,9 @@ app.post('/api/grammar/decks', async (c) => {
       deckType,
       modeTag,
       category,
+      level,
+      contentTypes,
+      roomModes,
       coverTheme,
       isCustom: true,
       chapters: body.chapters,
@@ -2867,7 +3552,7 @@ app.post('/api/grammar/generate-ai', async (c) => {
     targetCount?: number | 'auto';
   }>();
 
-  const settings = await getSettings(db);
+  const settings = await getSettings(db, c.env.SETTINGS_ENCRYPTION_KEY);
   const config: AIRequestConfig = {
     provider: settings.aiProvider,
     baseUrl: settings.aiBaseUrl,
@@ -2948,6 +3633,960 @@ app.delete('/api/grammar/decks/:id', async (c) => {
         .bind(id, now),
     ]);
   }
+  return c.json({ ok: true, deletedId: id });
+});
+
+// ==================== English Listening & Reading Article Courses ====================
+
+app.get('/api/articles/state', async (c) => {
+  const db = c.env.DB;
+  const [stateRows, progRows, customRows] = await Promise.all([
+    db
+      .prepare(`SELECT course_id, is_joined, joined_at, last_practiced_at, extra_articles_json FROM article_course_state`)
+      .all<{
+        course_id: string;
+        is_joined: number;
+        joined_at: string | null;
+        last_practiced_at: string | null;
+        extra_articles_json?: string;
+      }>(),
+    db
+      .prepare(`SELECT * FROM article_unit_progress`)
+      .all<{
+        course_id: string;
+        article_id: string;
+        completed: number;
+        listen_count: number;
+        quiz_score: number | null;
+        quiz_total: number;
+        answers_json: string;
+        last_sentence_idx: number;
+        study_seconds: number;
+        last_practiced_at: string | null;
+      }>(),
+    db
+      .prepare(`SELECT * FROM custom_article_courses ORDER BY created_at DESC`)
+      .all<Record<string, unknown>>(),
+  ]);
+
+  const states: Record<
+    string,
+    {
+      isJoined: boolean;
+      joinedAt: string | null;
+      lastPracticedAt: string | null;
+      extraArticles: Array<Record<string, unknown>>;
+    }
+  > = {};
+  for (const r of stateRows.results || []) {
+    states[r.course_id] = {
+      isJoined: r.is_joined === 1,
+      joinedAt: r.joined_at,
+      lastPracticedAt: r.last_practiced_at,
+      extraArticles: safeJsonParse<Array<Record<string, unknown>>>(r.extra_articles_json, []),
+    };
+  }
+
+  const progressByCourse: Record<
+    string,
+    {
+      courseId: string;
+      progress: Record<
+        string,
+        {
+          courseId: string;
+          articleId: string;
+          completed: boolean;
+          listenCount: number;
+          quizScore: number | null;
+          quizTotal: number;
+          answers: number[];
+          lastSentenceIdx: number;
+          studySeconds: number;
+          lastPracticedAt: string | null;
+        }
+      >;
+      summary: {
+        completedArticles: number;
+        totalStudySeconds: number;
+        avgQuizPercent: number;
+      };
+    }
+  > = {};
+
+  for (const r of progRows.results || []) {
+    if (!progressByCourse[r.course_id]) {
+      progressByCourse[r.course_id] = {
+        courseId: r.course_id,
+        progress: {},
+        summary: { completedArticles: 0, totalStudySeconds: 0, avgQuizPercent: 0 },
+      };
+    }
+    progressByCourse[r.course_id].progress[r.article_id] = {
+      courseId: r.course_id,
+      articleId: r.article_id,
+      completed: r.completed === 1,
+      listenCount: r.listen_count || 0,
+      quizScore: r.quiz_score === null || r.quiz_score === undefined ? null : Number(r.quiz_score),
+      quizTotal: r.quiz_total || 5,
+      answers: safeJsonParse<number[]>(r.answers_json, []),
+      lastSentenceIdx: r.last_sentence_idx || 0,
+      studySeconds: r.study_seconds || 0,
+      lastPracticedAt: r.last_practiced_at,
+    };
+  }
+
+  for (const cid of Object.keys(progressByCourse)) {
+    const items = Object.values(progressByCourse[cid].progress);
+    const completedArticles = items.filter((i) => i.completed).length;
+    const totalStudySeconds = items.reduce((a, i) => a + (i.studySeconds || 0), 0);
+    const scored = items.filter((i) => i.quizScore !== null && i.quizTotal > 0);
+    const avgQuizPercent =
+      scored.length > 0
+        ? Math.round(
+            (scored.reduce((a, i) => a + (i.quizScore || 0) / i.quizTotal, 0) / scored.length) * 100
+          )
+        : 0;
+    progressByCourse[cid].summary = { completedArticles, totalStudySeconds, avgQuizPercent };
+  }
+
+  const customCourses = (customRows.results || []).map((row) => {
+    const articles = safeJsonParse<Array<Record<string, unknown>>>(String(row.articles_json || '[]'), []);
+    const cid = String(row.id);
+    return {
+      id: cid,
+      title: String(row.title),
+      subtitle: String(row.subtitle || ''),
+      description: String(row.description || ''),
+      category: String(row.category || '我的自建'),
+      level: (String(row.level || '中级') as '初级' | '中级' | '高级'),
+      coverTheme: String(row.cover_theme || 'article-teal'),
+      contentTypes: safeJsonParse<string[]>(String(row.content_types_json || '["article"]'), ['article']),
+      roomModes: safeJsonParse<string[]>(String(row.room_modes_json || '["listen","read"]'), ['listen', 'read']),
+      articleCount: articles.length,
+      articles,
+      isCustom: true,
+      isJoined: Boolean(states[cid]?.isJoined ?? true),
+      joinedAt: states[cid]?.joinedAt || String(row.created_at || ''),
+      lastPracticedAt: states[cid]?.lastPracticedAt || null,
+    };
+  });
+
+  return c.json({ states, progressByCourse, customCourses });
+});
+
+app.post('/api/articles/:courseId/join', async (c) => {
+  const courseId = c.req.param('courseId');
+  const now = new Date().toISOString();
+  await c.env.DB.prepare(
+    `INSERT INTO article_course_state (course_id, is_joined, joined_at, updated_at)
+     VALUES (?, 1, ?, ?)
+     ON CONFLICT(course_id) DO UPDATE SET
+       is_joined = 1,
+       joined_at = COALESCE(article_course_state.joined_at, excluded.joined_at),
+       updated_at = excluded.updated_at`
+  )
+    .bind(courseId, now, now)
+    .run();
+  return c.json({ ok: true, courseId, isJoined: true });
+});
+
+app.delete('/api/articles/:courseId/join', async (c) => {
+  const courseId = c.req.param('courseId');
+  const now = new Date().toISOString();
+  await c.env.DB.prepare(
+    `INSERT INTO article_course_state (course_id, is_joined, updated_at)
+     VALUES (?, 0, ?)
+     ON CONFLICT(course_id) DO UPDATE SET
+       is_joined = 0,
+       updated_at = excluded.updated_at`
+  )
+    .bind(courseId, now)
+    .run();
+  return c.json({ ok: true, courseId, isJoined: false });
+});
+
+app.post('/api/articles/:courseId/progress', async (c) => {
+  const db = c.env.DB;
+  const courseId = c.req.param('courseId');
+  const body = await c.req.json<{
+    articleId: string;
+    completed?: boolean;
+    listenIncrement?: number;
+    quizScore?: number | null;
+    quizTotal?: number;
+    answers?: number[];
+    lastSentenceIdx?: number;
+    studySecondsDelta?: number;
+    mode?: 'listen' | 'read';
+  }>();
+
+  if (!body.articleId) return c.json({ error: '缺少 articleId' }, 400);
+  const now = new Date().toISOString();
+  const existing = await db
+    .prepare(`SELECT * FROM article_unit_progress WHERE course_id = ? AND article_id = ?`)
+    .bind(courseId, body.articleId)
+    .first<{
+      completed: number;
+      listen_count: number;
+      quiz_score: number | null;
+      quiz_total: number;
+      answers_json: string;
+      last_sentence_idx: number;
+      study_seconds: number;
+    }>();
+
+  const nextCompleted = body.completed !== undefined ? (body.completed ? 1 : 0) : existing?.completed || 0;
+  const nextListen = (existing?.listen_count || 0) + Math.max(0, Math.round(body.listenIncrement || 0));
+  const nextQuizScore =
+    body.quizScore !== undefined
+      ? body.quizScore
+      : existing?.quiz_score !== undefined
+        ? existing.quiz_score
+        : null;
+  const nextQuizTotal = body.quizTotal ?? existing?.quiz_total ?? 5;
+  const nextAnswers = body.answers !== undefined ? JSON.stringify(body.answers) : existing?.answers_json || '[]';
+  const nextLastIdx = body.lastSentenceIdx !== undefined ? Math.max(0, body.lastSentenceIdx) : existing?.last_sentence_idx || 0;
+  const addSec = Math.max(0, Math.min(600, Math.round(body.studySecondsDelta || 0)));
+  const nextStudySec = (existing?.study_seconds || 0) + addSec;
+
+  const stmts: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `INSERT INTO article_unit_progress
+         (course_id, article_id, completed, listen_count, quiz_score, quiz_total, answers_json, last_sentence_idx, study_seconds, last_practiced_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(course_id, article_id) DO UPDATE SET
+           completed = excluded.completed,
+           listen_count = excluded.listen_count,
+           quiz_score = excluded.quiz_score,
+           quiz_total = excluded.quiz_total,
+           answers_json = excluded.answers_json,
+           last_sentence_idx = excluded.last_sentence_idx,
+           study_seconds = excluded.study_seconds,
+           last_practiced_at = excluded.last_practiced_at`
+      )
+      .bind(
+        courseId,
+        body.articleId,
+        nextCompleted,
+        nextListen,
+        nextQuizScore,
+        nextQuizTotal,
+        nextAnswers,
+        nextLastIdx,
+        nextStudySec,
+        now
+      ),
+    db
+      .prepare(
+        `INSERT INTO article_course_state (course_id, is_joined, joined_at, last_practiced_at, updated_at)
+         VALUES (?, 1, ?, ?, ?)
+         ON CONFLICT(course_id) DO UPDATE SET
+           last_practiced_at = excluded.last_practiced_at,
+           updated_at = excluded.updated_at`
+      )
+      .bind(courseId, now, now, now),
+  ];
+
+  if (addSec > 0) {
+    const today = getTodayDateString((n) => c.req.header(n));
+    const readAdd = body.mode === 'read' ? addSec : 0;
+    const listenAdd = body.mode === 'listen' ? addSec : 0;
+    stmts.push(
+      db
+        .prepare(
+          `INSERT INTO study_logs (study_date, duration_seconds, sentences_practiced, mistakes_made, courses_practiced_json, reading_seconds, listening_seconds)
+           VALUES (?, ?, 0, 0, '[]', ?, ?)
+           ON CONFLICT(study_date) DO UPDATE SET
+             duration_seconds = duration_seconds + excluded.duration_seconds,
+             reading_seconds = reading_seconds + excluded.reading_seconds,
+             listening_seconds = listening_seconds + excluded.listening_seconds`
+        )
+        .bind(today, addSec, readAdd, listenAdd)
+    );
+  }
+
+  await db.batch(stmts);
+
+  return c.json({
+    ok: true,
+    item: {
+      courseId,
+      articleId: body.articleId,
+      completed: nextCompleted === 1,
+      listenCount: nextListen,
+      quizScore: nextQuizScore,
+      quizTotal: nextQuizTotal,
+      answers: safeJsonParse<number[]>(nextAnswers, []),
+      lastSentenceIdx: nextLastIdx,
+      studySeconds: nextStudySec,
+      lastPracticedAt: now,
+    },
+  });
+});
+
+app.post('/api/articles/courses', async (c) => {
+  const db = c.env.DB;
+  const body = await c.req.json<{
+    title: string;
+    subtitle?: string;
+    description?: string;
+    category?: string;
+    level?: '初级' | '中级' | '高级';
+    coverTheme?: string;
+    contentTypes?: string[];
+    roomModes?: string[];
+    articles: Array<Record<string, unknown>>;
+  }>();
+
+  if (!body.title?.trim() || !Array.isArray(body.articles) || body.articles.length === 0) {
+    return c.json({ error: '请填写课程标题与至少一篇文章' }, 400);
+  }
+  const id = `article-custom-${Date.now()}`;
+  const now = new Date().toISOString();
+  const contentTypes =
+    Array.isArray(body.contentTypes) && body.contentTypes.length > 0 ? body.contentTypes : ['article'];
+  const roomModes =
+    Array.isArray(body.roomModes) && body.roomModes.length > 0 ? body.roomModes : ['listen', 'read'];
+
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO custom_article_courses
+         (id, title, subtitle, description, category, level, cover_theme, content_types_json, room_modes_json, articles_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        id,
+        body.title.trim(),
+        body.subtitle?.trim() || `共 ${body.articles.length} 篇文章`,
+        body.description?.trim() || '自定义精听精读英文文章课程',
+        body.category || '我的自建',
+        body.level || '中级',
+        body.coverTheme || 'article-teal',
+        JSON.stringify(contentTypes),
+        JSON.stringify(roomModes),
+        JSON.stringify(body.articles)
+      ),
+    db
+      .prepare(
+        `INSERT INTO article_course_state (course_id, is_joined, joined_at, updated_at)
+         VALUES (?, 1, ?, ?)`
+      )
+      .bind(id, now, now),
+  ]);
+
+  return c.json({ ok: true, id });
+});
+
+app.post('/api/articles/:courseId/articles/generate-ai', async (c) => {
+  const db = c.env.DB;
+  const courseId = c.req.param('courseId');
+  const body = await c.req
+    .json<{
+      courseTitle: string;
+      level?: string;
+      topic: string;
+      articleStyle?: 'passage' | 'dialogue';
+      customHint?: string;
+      orderIndex?: number;
+    }>()
+    .catch(() => null);
+
+  if (!body || !body.topic?.trim()) {
+    return c.json({ error: '请填写要生成的文章主题' }, 400);
+  }
+
+  const settings = await getSettings(db, c.env.SETTINGS_ENCRYPTION_KEY);
+  try {
+    const { article, usedAiLabel } = await generateArticleUnitWithAI(
+      {
+        courseTitle: body.courseTitle || '英文精听精读',
+        level: body.level || '中级',
+        topic: body.topic.trim(),
+        articleStyle: body.articleStyle === 'dialogue' ? 'dialogue' : 'passage',
+        customHint: body.customHint?.trim(),
+        orderIndex: body.orderIndex || 7,
+      },
+      settings,
+      c.env
+    );
+
+    const existing = await db
+      .prepare(`SELECT extra_articles_json FROM article_course_state WHERE course_id = ?`)
+      .bind(courseId)
+      .first<{ extra_articles_json?: string }>();
+
+    const currentExtra = safeJsonParse<Array<Record<string, unknown>>>(
+      existing?.extra_articles_json,
+      []
+    );
+    const nextExtra = [...currentExtra, article];
+    const now = new Date().toISOString();
+
+    await db
+      .prepare(
+        `INSERT INTO article_course_state (course_id, is_joined, joined_at, extra_articles_json, updated_at)
+         VALUES (?, 1, ?, ?, ?)
+         ON CONFLICT(course_id) DO UPDATE SET
+           extra_articles_json = excluded.extra_articles_json,
+           updated_at = excluded.updated_at`
+      )
+      .bind(courseId, now, JSON.stringify(nextExtra), now)
+      .run();
+
+    return c.json({ ok: true, article, usedAiLabel });
+  } catch (err) {
+    return c.json(
+      { error: err instanceof Error ? err.message : 'AI 生成文章失败，请检查 AI 配置' },
+      400
+    );
+  }
+});
+
+app.delete('/api/articles/:courseId/articles/:articleId', async (c) => {
+  const db = c.env.DB;
+  const courseId = c.req.param('courseId');
+  const articleId = c.req.param('articleId');
+  const existing = await db
+    .prepare(`SELECT extra_articles_json FROM article_course_state WHERE course_id = ?`)
+    .bind(courseId)
+    .first<{ extra_articles_json?: string }>();
+  const currentExtra = safeJsonParse<Array<Record<string, unknown>>>(
+    existing?.extra_articles_json,
+    []
+  );
+  const nextExtra = currentExtra.filter((a) => String(a.id) !== articleId);
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `UPDATE article_course_state SET extra_articles_json = ?, updated_at = ? WHERE course_id = ?`
+    )
+    .bind(JSON.stringify(nextExtra), now, courseId)
+    .run();
+  return c.json({ ok: true, deletedId: articleId });
+});
+
+app.delete('/api/articles/courses/:courseId', async (c) => {
+  const db = c.env.DB;
+  const courseId = c.req.param('courseId');
+  await db.batch([
+    db.prepare(`DELETE FROM article_unit_progress WHERE course_id = ?`).bind(courseId),
+    db.prepare(`DELETE FROM article_course_state WHERE course_id = ?`).bind(courseId),
+    db.prepare(`DELETE FROM custom_article_courses WHERE id = ?`).bind(courseId),
+  ]);
+  return c.json({ ok: true, deletedId: courseId });
+});
+
+// ==================== Speaking Chat (口语对话) ====================
+
+app.get('/api/speaking-chat/state', async (c) => {
+  const db = c.env.DB;
+  const [settings, stateRes, sessionRes] = await Promise.all([
+    getSettings(db, c.env.SETTINGS_ENCRYPTION_KEY),
+    db.prepare(`SELECT * FROM speaking_chat_course_state`).all<{
+      course_id: string;
+      is_joined: number;
+      joined_at: string | null;
+      last_practiced_at: string | null;
+      extra_chapters_json?: string;
+    }>(),
+    db.prepare(`SELECT course_id, chapter_id, created_at FROM speaking_chat_sessions`).all<{
+      course_id: string;
+      chapter_id: string;
+      created_at: string;
+    }>(),
+  ]);
+
+  const states: Record<
+    string,
+    {
+      isJoined: boolean;
+      joinedAt: string | null;
+      lastPracticedAt: string | null;
+      completedChapterIds: string[];
+      sessionCount: number;
+      extraChapters: Array<Record<string, unknown>>;
+    }
+  > = {};
+
+  for (const row of stateRes.results || []) {
+    states[row.course_id] = {
+      isJoined: row.is_joined === 1,
+      joinedAt: row.joined_at,
+      lastPracticedAt: row.last_practiced_at,
+      completedChapterIds: [],
+      sessionCount: 0,
+      extraChapters: safeJsonParse<Array<Record<string, unknown>>>(row.extra_chapters_json, []),
+    };
+  }
+
+  for (const row of sessionRes.results || []) {
+    if (!states[row.course_id]) {
+      states[row.course_id] = {
+        isJoined: true,
+        joinedAt: row.created_at,
+        lastPracticedAt: row.created_at,
+        completedChapterIds: [],
+        sessionCount: 0,
+        extraChapters: [],
+      };
+    }
+    const target = states[row.course_id];
+    target.sessionCount += 1;
+    if (!target.completedChapterIds.includes(row.chapter_id)) {
+      target.completedChapterIds.push(row.chapter_id);
+    }
+    if (!target.lastPracticedAt || row.created_at > target.lastPracticedAt) {
+      target.lastPracticedAt = row.created_at;
+    }
+  }
+
+  const engineInfo = getSpeakingChatEngineInfo(settings, c.env);
+  return c.json({
+    states,
+    activeAiLabel: engineInfo.activeAiLabel,
+    activeSttLabel: engineInfo.activeSttLabel,
+    hasCloudStt: engineInfo.hasCloudStt,
+  });
+});
+
+app.post('/api/speaking-chat/courses/:courseId/join', async (c) => {
+  const db = c.env.DB;
+  const courseId = c.req.param('courseId');
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO speaking_chat_course_state (course_id, is_joined, joined_at, updated_at)
+       VALUES (?, 1, ?, ?)
+       ON CONFLICT(course_id) DO UPDATE SET
+         is_joined = 1,
+         joined_at = COALESCE(speaking_chat_course_state.joined_at, excluded.joined_at),
+         updated_at = excluded.updated_at`
+    )
+    .bind(courseId, now, now)
+    .run();
+  return c.json({ ok: true, courseId, isJoined: true });
+});
+
+app.delete('/api/speaking-chat/courses/:courseId/join', async (c) => {
+  const db = c.env.DB;
+  const courseId = c.req.param('courseId');
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO speaking_chat_course_state (course_id, is_joined, updated_at)
+       VALUES (?, 0, ?)
+       ON CONFLICT(course_id) DO UPDATE SET
+         is_joined = 0,
+         updated_at = excluded.updated_at`
+    )
+    .bind(courseId, now)
+    .run();
+  return c.json({ ok: true, courseId, isJoined: false });
+});
+
+app.post('/api/speaking-chat/turn', async (c) => {
+  const body = await c.req.json<ChatTurnInput>().catch(() => null);
+  if (!body || !body.userMessage?.trim()) {
+    return c.json({ error: '请输入英文回复内容' }, 400);
+  }
+  const settings = await getSettings(c.env.DB, c.env.SETTINGS_ENCRYPTION_KEY);
+  const result = await generateSpeakingChatTurn(body, settings, c.env);
+  return c.json(result);
+});
+
+app.post('/api/speaking-chat/transcribe', async (c) => {
+  const formData = await c.req.formData().catch(() => null);
+  const audio = formData?.get('audio');
+  if (!audio || typeof audio === 'string') {
+    return c.json({ error: '未收到音频文件', ok: false, text: '', fallbackBrowser: true, usedSttLabel: '浏览器免费语音识别' }, 400);
+  }
+  const settings = await getSettings(c.env.DB, c.env.SETTINGS_ENCRYPTION_KEY);
+  const result = await transcribeSpeakingAudio(audio as File, settings, c.env);
+  return c.json(result);
+});
+
+app.post('/api/speaking-chat/summarize', async (c) => {
+  const db = c.env.DB;
+  const body = await c.req
+    .json<{
+      courseId: string;
+      courseTitle: string;
+      chapterId: string;
+      chapterTitle: string;
+      level: string;
+      partnerName: string;
+      phrases: Array<{ phrase: string; meaningCn: string; matchPatterns?: string[] }>;
+      matchedPhrases: string[];
+      messages: Array<{
+        id: string;
+        role: 'partner' | 'user';
+        en: string;
+        cn?: string;
+        hint?: Record<string, unknown>;
+        tutorCheck?: {
+          understood: boolean;
+          headline: string;
+          praise: string;
+          corrections: Array<{ wrong: string; right: string; explanation: string; category?: string }>;
+          naturalExpression: string;
+          naturalExpressionCn: string;
+        };
+        matchedPhrases?: string[];
+        savedToMistakes?: boolean;
+        timestamp: string;
+      }>;
+      durationSeconds?: number;
+    }>()
+    .catch(() => null);
+
+  if (!body || !body.courseId || !body.chapterId || !Array.isArray(body.messages)) {
+    return c.json({ error: '对话数据不完整' }, 400);
+  }
+
+  const settings = await getSettings(db, c.env.SETTINGS_ENCRYPTION_KEY);
+  const summaryOutput = await generateSpeakingChatSummary(
+    {
+      courseTitle: body.courseTitle,
+      chapterTitle: body.chapterTitle,
+      level: body.level || '初级',
+      messages: body.messages,
+      matchedPhrases: body.matchedPhrases || [],
+    },
+    settings,
+    c.env
+  );
+
+  const id = `scs-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const now = new Date().toISOString();
+  const durationSeconds = Math.max(0, Math.min(7200, Math.round(body.durationSeconds || 0)));
+
+  const summaryPayload = {
+    totalTurns: summaryOutput.totalTurns,
+    clearTurns: summaryOutput.clearTurns,
+    correctionCount: summaryOutput.correctionCount,
+    matchedPhrasesCount: summaryOutput.matchedPhrasesCount,
+    strengthsCn: summaryOutput.strengthsCn,
+    improvementsCn: summaryOutput.improvementsCn,
+    naturalHighlights: summaryOutput.naturalHighlights,
+  };
+
+  const stmts: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `INSERT INTO speaking_chat_sessions
+         (id, course_id, course_title, chapter_id, chapter_title, level, partner_name, phrases_json, matched_phrases_json, messages_json, summary_json, user_turns_count, clear_turns_count, correction_count, duration_seconds, used_ai_label, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        id,
+        body.courseId,
+        body.courseTitle,
+        body.chapterId,
+        body.chapterTitle,
+        body.level || '初级',
+        body.partnerName || 'Alex',
+        JSON.stringify(body.phrases || []),
+        JSON.stringify(body.matchedPhrases || []),
+        JSON.stringify(body.messages),
+        JSON.stringify(summaryPayload),
+        summaryOutput.totalTurns,
+        summaryOutput.clearTurns,
+        summaryOutput.correctionCount,
+        durationSeconds,
+        summaryOutput.usedAiLabel,
+        now
+      ),
+    db
+      .prepare(
+        `INSERT INTO speaking_chat_course_state (course_id, is_joined, joined_at, last_practiced_at, updated_at)
+         VALUES (?, 1, ?, ?, ?)
+         ON CONFLICT(course_id) DO UPDATE SET
+           is_joined = 1,
+           joined_at = COALESCE(speaking_chat_course_state.joined_at, excluded.joined_at),
+           last_practiced_at = excluded.last_practiced_at,
+           updated_at = excluded.updated_at`
+      )
+      .bind(body.courseId, now, now, now),
+  ];
+
+  if (durationSeconds > 0 || summaryOutput.totalTurns > 0) {
+    const today = getTodayDateString((n) => c.req.header(n));
+    stmts.push(
+      db
+        .prepare(
+          `INSERT INTO study_logs (study_date, duration_seconds, sentences_practiced, mistakes_made, courses_practiced_json)
+           VALUES (?, ?, ?, ?, '[]')
+           ON CONFLICT(study_date) DO UPDATE SET
+             duration_seconds = duration_seconds + excluded.duration_seconds,
+             sentences_practiced = sentences_practiced + excluded.sentences_practiced,
+             mistakes_made = mistakes_made + excluded.mistakes_made`
+        )
+        .bind(today, durationSeconds, summaryOutput.totalTurns, summaryOutput.correctionCount)
+    );
+  }
+
+  await db.batch(stmts);
+
+  return c.json({
+    ok: true,
+    session: {
+      id,
+      courseId: body.courseId,
+      courseTitle: body.courseTitle,
+      chapterId: body.chapterId,
+      chapterTitle: body.chapterTitle,
+      level: body.level || '初级',
+      partnerName: body.partnerName || 'Alex',
+      phrases: body.phrases || [],
+      matchedPhrases: body.matchedPhrases || [],
+      messages: body.messages,
+      summary: summaryPayload,
+      userTurnsCount: summaryOutput.totalTurns,
+      clearTurnsCount: summaryOutput.clearTurns,
+      correctionCount: summaryOutput.correctionCount,
+      durationSeconds,
+      usedAiLabel: summaryOutput.usedAiLabel,
+      createdAt: now,
+    },
+  });
+});
+
+app.get('/api/speaking-chat/sessions', async (c) => {
+  const db = c.env.DB;
+  const rows = await db
+    .prepare(`SELECT * FROM speaking_chat_sessions ORDER BY created_at DESC LIMIT 80`)
+    .all<{
+      id: string;
+      course_id: string;
+      course_title: string;
+      chapter_id: string;
+      chapter_title: string;
+      level: string;
+      partner_name: string;
+      phrases_json: string;
+      matched_phrases_json: string;
+      messages_json: string;
+      summary_json: string;
+      user_turns_count: number;
+      clear_turns_count: number;
+      correction_count: number;
+      duration_seconds: number;
+      used_ai_label: string;
+      created_at: string;
+    }>();
+
+  const sessions = (rows.results || []).map((r) => ({
+    id: r.id,
+    courseId: r.course_id,
+    courseTitle: r.course_title,
+    chapterId: r.chapter_id,
+    chapterTitle: r.chapter_title,
+    level: r.level,
+    partnerName: r.partner_name,
+    phrases: safeJsonParse(r.phrases_json, []),
+    matchedPhrases: safeJsonParse(r.matched_phrases_json, []),
+    messages: safeJsonParse(r.messages_json, []),
+    summary: safeJsonParse(r.summary_json, {
+      totalTurns: r.user_turns_count,
+      clearTurns: r.clear_turns_count,
+      correctionCount: r.correction_count,
+      matchedPhrasesCount: 0,
+      strengthsCn: '',
+      improvementsCn: '',
+      naturalHighlights: [],
+    }),
+    userTurnsCount: r.user_turns_count,
+    clearTurnsCount: r.clear_turns_count,
+    correctionCount: r.correction_count,
+    durationSeconds: r.duration_seconds,
+    usedAiLabel: r.used_ai_label,
+    createdAt: r.created_at,
+  }));
+
+  return c.json({ sessions });
+});
+
+app.delete('/api/speaking-chat/sessions/:id', async (c) => {
+  const id = c.req.param('id');
+  await c.env.DB.prepare(`DELETE FROM speaking_chat_sessions WHERE id = ?`).bind(id).run();
+  return c.json({ ok: true, deletedId: id });
+});
+
+app.get('/api/speaking-chat/mistakes', async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT * FROM speaking_chat_mistakes ORDER BY created_at DESC LIMIT 200`
+  ).all<{
+    id: string;
+    session_id: string;
+    course_id: string;
+    chapter_title: string;
+    user_text: string;
+    natural_text: string;
+    natural_cn: string;
+    corrections_json: string;
+    is_mastered: number;
+    created_at: string;
+  }>();
+
+  const items = (rows.results || []).map((r) => ({
+    id: r.id,
+    sessionId: r.session_id,
+    courseId: r.course_id,
+    chapterTitle: r.chapter_title,
+    userText: r.user_text,
+    naturalText: r.natural_text,
+    naturalCn: r.natural_cn,
+    corrections: safeJsonParse(r.corrections_json, []),
+    isMastered: r.is_mastered === 1,
+    createdAt: r.created_at,
+  }));
+  return c.json({ items });
+});
+
+app.post('/api/speaking-chat/mistakes', async (c) => {
+  const body = await c.req
+    .json<{
+      sessionId?: string;
+      courseId: string;
+      chapterTitle: string;
+      userText: string;
+      naturalText: string;
+      naturalCn?: string;
+      corrections: Array<{ wrong: string; right: string; explanation: string; category?: string }>;
+    }>()
+    .catch(() => null);
+
+  if (!body || !body.userText?.trim()) {
+    return c.json({ error: '缺少表达内容' }, 400);
+  }
+  const id = `scm-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const now = new Date().toISOString();
+  await c.env.DB.prepare(
+    `INSERT INTO speaking_chat_mistakes
+     (id, session_id, course_id, chapter_title, user_text, natural_text, natural_cn, corrections_json, is_mastered, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
+  )
+    .bind(
+      id,
+      body.sessionId || '',
+      body.courseId || '',
+      body.chapterTitle || '口语对话',
+      body.userText.trim(),
+      (body.naturalText || body.userText).trim(),
+      (body.naturalCn || '').trim(),
+      JSON.stringify(body.corrections || []),
+      now
+    )
+    .run();
+
+  return c.json({
+    ok: true,
+    item: {
+      id,
+      sessionId: body.sessionId || '',
+      courseId: body.courseId || '',
+      chapterTitle: body.chapterTitle || '口语对话',
+      userText: body.userText.trim(),
+      naturalText: (body.naturalText || body.userText).trim(),
+      naturalCn: (body.naturalCn || '').trim(),
+      corrections: body.corrections || [],
+      isMastered: false,
+      createdAt: now,
+    },
+  });
+});
+
+app.post('/api/speaking-chat/courses/:courseId/chapters/generate-ai', async (c) => {
+  const db = c.env.DB;
+  const courseId = c.req.param('courseId');
+  const body = await c.req
+    .json<{
+      courseTitle: string;
+      level?: string;
+      topic: string;
+      customHint?: string;
+      orderIndex?: number;
+    }>()
+    .catch(() => null);
+
+  if (!body || !body.topic?.trim()) {
+    return c.json({ error: '请填写要生成的话题名称' }, 400);
+  }
+
+  const settings = await getSettings(db, c.env.SETTINGS_ENCRYPTION_KEY);
+  try {
+    const { chapter, usedAiLabel } = await generateSpeakingChatChapterWithAI(
+      {
+        courseTitle: body.courseTitle || '口语对话',
+        level: body.level || '初级',
+        topic: body.topic.trim(),
+        customHint: body.customHint?.trim(),
+        orderIndex: body.orderIndex || 7,
+      },
+      settings,
+      c.env
+    );
+
+    const existing = await db
+      .prepare(`SELECT extra_chapters_json FROM speaking_chat_course_state WHERE course_id = ?`)
+      .bind(courseId)
+      .first<{ extra_chapters_json?: string }>();
+    const currentExtra = safeJsonParse<Array<Record<string, unknown>>>(
+      existing?.extra_chapters_json,
+      []
+    );
+    const nextExtra = [...currentExtra, chapter];
+    const now = new Date().toISOString();
+
+    await db
+      .prepare(
+        `INSERT INTO speaking_chat_course_state (course_id, is_joined, joined_at, extra_chapters_json, updated_at)
+         VALUES (?, 1, ?, ?, ?)
+         ON CONFLICT(course_id) DO UPDATE SET
+           extra_chapters_json = excluded.extra_chapters_json,
+           updated_at = excluded.updated_at`
+      )
+      .bind(courseId, now, JSON.stringify(nextExtra), now)
+      .run();
+
+    return c.json({ ok: true, chapter, usedAiLabel });
+  } catch (err) {
+    return c.json(
+      { error: err instanceof Error ? err.message : 'AI 生成话题失败，请检查 AI 配置' },
+      400
+    );
+  }
+});
+
+app.delete('/api/speaking-chat/courses/:courseId/chapters/:chapterId', async (c) => {
+  const db = c.env.DB;
+  const courseId = c.req.param('courseId');
+  const chapterId = c.req.param('chapterId');
+  const existing = await db
+    .prepare(`SELECT extra_chapters_json FROM speaking_chat_course_state WHERE course_id = ?`)
+    .bind(courseId)
+    .first<{ extra_chapters_json?: string }>();
+  const currentExtra = safeJsonParse<Array<Record<string, unknown>>>(
+    existing?.extra_chapters_json,
+    []
+  );
+  const nextExtra = currentExtra.filter((ch) => String(ch.id) !== chapterId);
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `UPDATE speaking_chat_course_state SET extra_chapters_json = ?, updated_at = ? WHERE course_id = ?`
+    )
+    .bind(JSON.stringify(nextExtra), now, courseId)
+    .run();
+  return c.json({ ok: true, deletedId: chapterId });
+});
+
+app.delete('/api/speaking-chat/mistakes/:id', async (c) => {
+  const id = c.req.param('id');
+  await c.env.DB.prepare(`DELETE FROM speaking_chat_mistakes WHERE id = ?`).bind(id).run();
   return c.json({ ok: true, deletedId: id });
 });
 

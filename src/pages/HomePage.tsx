@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookMarked,
@@ -12,6 +12,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { CourseCover } from '../components/CourseCover';
+import { formatDateKey, formatMonthKey, getDaysInMonth, getTodayDateKey } from '../lib/date';
 import type { DashboardData, NavTab } from '../types';
 
 interface HomePageProps {
@@ -25,18 +26,6 @@ interface HomePageProps {
 
 const WEEKDAYS_SHORT = ['日', '一', '二', '三', '四', '五', '六'];
 const WEEKDAYS_FULL = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-
-function formatMonthKey(year: number, monthIndex0: number): string {
-  return `${year}-${String(monthIndex0 + 1).padStart(2, '0')}`;
-}
-
-function getDaysInMonth(year: number, monthIndex0: number): number {
-  return new Date(year, monthIndex0 + 1, 0).getDate();
-}
-
-function formatDateKey(year: number, monthIndex0: number, day: number): string {
-  return `${year}-${String(monthIndex0 + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
 
 /** Build smooth cubic Bezier SVG path through data points */
 function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
@@ -65,8 +54,21 @@ export const HomePage: React.FC<HomePageProps> = ({
   onNavigate,
   onStartMistakeReview,
 }) => {
-  const nowDate = useMemo(() => new Date(), []);
-  const todayStr = formatDateKey(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+  const [nowDate, setNowDate] = useState<Date>(() => new Date());
+  const todayStr = getTodayDateKey(nowDate);
+
+  // Refresh local date if tab stays open across midnight
+  useEffect(() => {
+    const syncDate = () => {
+      if (document.visibilityState !== 'visible') return;
+      const fresh = new Date();
+      if (getTodayDateKey(fresh) !== getTodayDateKey(nowDate)) {
+        setNowDate(fresh);
+      }
+    };
+    document.addEventListener('visibilitychange', syncDate);
+    return () => document.removeEventListener('visibilitychange', syncDate);
+  }, [nowDate]);
 
   // Independent month selectors for 练习趋势 & 学习日历
   const [trendMonth, setTrendMonth] = useState<{ year: number; month: number }>({
@@ -83,14 +85,18 @@ export const HomePage: React.FC<HomePageProps> = ({
     word: boolean;
     grammar: boolean;
     reading: boolean;
+    listening: boolean;
+    speaking: boolean;
   }>({
     sentence: true,
     word: true,
     grammar: true,
     reading: true,
+    listening: true,
+    speaking: true,
   });
 
-  const toggleSeries = (key: 'sentence' | 'word' | 'grammar' | 'reading') => {
+  const toggleSeries = (key: 'sentence' | 'word' | 'grammar' | 'reading' | 'listening' | 'speaking') => {
     setVisibleSeries((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
@@ -106,6 +112,12 @@ export const HomePage: React.FC<HomePageProps> = ({
         grammarGroups?: number;
         readingSeconds?: number;
         readingMinutes?: number;
+        listeningSeconds?: number;
+        listeningMinutes?: number;
+        speakingTurns?: number;
+        speakingSeconds?: number;
+        speakingMinutes?: number;
+        speakingSessions?: number;
       }
     >();
     for (const item of dashboard?.studyLogs || []) {
@@ -128,6 +140,10 @@ export const HomePage: React.FC<HomePageProps> = ({
       wordsReviewed: number;
       grammarGroups: number;
       readingMinutes: number;
+      listeningMinutes: number;
+      speakingTurns: number;
+      speakingMinutes: number;
+      speakingSessions: number;
       minutes: number;
     }> = [];
     for (let d = 1; d <= days; d++) {
@@ -142,6 +158,18 @@ export const HomePage: React.FC<HomePageProps> = ({
           : log?.readingSeconds
             ? Number((log.readingSeconds / 60).toFixed(1))
             : 0;
+      const listeningMin =
+        typeof log?.listeningMinutes === 'number'
+          ? log.listeningMinutes
+          : log?.listeningSeconds
+            ? Number((log.listeningSeconds / 60).toFixed(1))
+            : 0;
+      const speakingMin =
+        typeof log?.speakingMinutes === 'number'
+          ? log.speakingMinutes
+          : log?.speakingSeconds
+            ? Number((log.speakingSeconds / 60).toFixed(1))
+            : 0;
       list.push({
         day: d,
         dateKey: key,
@@ -153,6 +181,10 @@ export const HomePage: React.FC<HomePageProps> = ({
         wordsReviewed,
         grammarGroups: log?.grammarGroups || 0,
         readingMinutes: readingMin,
+        listeningMinutes: listeningMin,
+        speakingTurns: log?.speakingTurns || 0,
+        speakingMinutes: speakingMin,
+        speakingSessions: log?.speakingSessions || 0,
         minutes: log ? Number((log.durationSeconds / 60).toFixed(1)) : 0,
       });
     }
@@ -193,7 +225,10 @@ export const HomePage: React.FC<HomePageProps> = ({
             log.wordsNew > 0 ||
             log.wordsReviewed > 0 ||
             (log.grammarGroups || 0) > 0 ||
-            (log.readingSeconds || 0) > 0)
+            (log.readingSeconds || 0) > 0 ||
+            (log.listeningSeconds || 0) > 0 ||
+            (log.speakingTurns || 0) > 0 ||
+            (log.speakingSeconds || 0) > 0)
       );
       if (studied) {
         studiedDays++;
@@ -268,26 +303,31 @@ export const HomePage: React.FC<HomePageProps> = ({
     masteryRate: 0,
   };
 
-  // SVG Chart geometry for Monthly Practice Trend (4-Line: Sentences + Words + Grammar + Reading Minutes)
+  // SVG Chart geometry for Monthly Practice Trend (6-Line: Sentences + Words + Grammar + Reading + Listening + Speaking)
   const chartW = 680;
   const chartH = 216;
-  const padL = 16;
+  const padL = 34;
   const padR = 16;
-  const padT = 22;
+  const padT = 20;
   const padB = 30;
   const plotW = chartW - padL - padR;
   const plotH = chartH - padT - padB;
-  const maxTrendVal = Math.max(
+  const rawMaxTrendVal = Math.max(
     4,
     ...monthlyTrendData.map((d) =>
       Math.max(
         visibleSeries.sentence ? d.sentences : 0,
         visibleSeries.word ? d.words : 0,
         visibleSeries.grammar ? d.grammarGroups : 0,
-        visibleSeries.reading ? d.readingMinutes : 0
+        visibleSeries.reading ? d.readingMinutes : 0,
+        visibleSeries.listening ? d.listeningMinutes : 0,
+        visibleSeries.speaking ? d.speakingTurns : 0
       )
     )
   );
+  // Snap Y-axis ceiling to a clean even integer so horizontal gridlines read cleanly
+  const maxTrendVal = Math.ceil(rawMaxTrendVal / 2) * 2;
+  const yGridTicks = [0, Math.round(maxTrendVal / 2), maxTrendVal];
 
   const chartPoints = monthlyTrendData.map((d, idx) => {
     const x =
@@ -298,7 +338,9 @@ export const HomePage: React.FC<HomePageProps> = ({
     const yWord = padT + plotH - (d.words / maxTrendVal) * plotH;
     const yGrammar = padT + plotH - (d.grammarGroups / maxTrendVal) * plotH;
     const yReading = padT + plotH - (d.readingMinutes / maxTrendVal) * plotH;
-    return { x, y: ySentence, ySentence, yWord, yGrammar, yReading, ...d };
+    const yListening = padT + plotH - (d.listeningMinutes / maxTrendVal) * plotH;
+    const ySpeaking = padT + plotH - (d.speakingTurns / maxTrendVal) * plotH;
+    return { x, y: ySentence, ySentence, yWord, yGrammar, yReading, yListening, ySpeaking, ...d };
   });
 
   const sentenceLinePath = buildSmoothPath(chartPoints.map((p) => ({ x: p.x, y: p.ySentence })));
@@ -325,6 +367,18 @@ export const HomePage: React.FC<HomePageProps> = ({
       ? `${readingLinePath} L ${chartPoints[chartPoints.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${chartPoints[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
       : '';
 
+  const listeningLinePath = buildSmoothPath(chartPoints.map((p) => ({ x: p.x, y: p.yListening })));
+  const listeningAreaPath =
+    chartPoints.length > 0
+      ? `${listeningLinePath} L ${chartPoints[chartPoints.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${chartPoints[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+      : '';
+
+  const speakingLinePath = buildSmoothPath(chartPoints.map((p) => ({ x: p.x, y: p.ySpeaking })));
+  const speakingAreaPath =
+    chartPoints.length > 0
+      ? `${speakingLinePath} L ${chartPoints[chartPoints.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${chartPoints[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+      : '';
+
   const hoveredPt = hoveredDayIdx !== null ? chartPoints[hoveredDayIdx] || null : null;
   const totalMonthSentences = monthlyTrendData.reduce((a, d) => a + d.sentences, 0);
   const totalMonthWords = monthlyTrendData.reduce((a, d) => a + d.words, 0);
@@ -332,6 +386,22 @@ export const HomePage: React.FC<HomePageProps> = ({
   const totalMonthReadingMin = Number(
     monthlyTrendData.reduce((a, d) => a + d.readingMinutes, 0).toFixed(1)
   );
+  const totalMonthListeningMin = Number(
+    monthlyTrendData.reduce((a, d) => a + d.listeningMinutes, 0).toFixed(1)
+  );
+  const totalMonthSpeakingTurns = monthlyTrendData.reduce((a, d) => a + d.speakingTurns, 0);
+
+  const formatChineseDurationMin = (minutes: number): string => {
+    if (!Number.isFinite(minutes) || minutes <= 0) return '0分钟';
+    if (minutes >= 60) {
+      const totalRounded = Math.round(minutes);
+      const h = Math.floor(totalRounded / 60);
+      const m = totalRounded % 60;
+      return m > 0 ? `${h}小时${m}分钟` : `${h}小时`;
+    }
+    const clean = Number(minutes.toFixed(1));
+    return `${clean}分钟`;
+  };
 
   return (
     <div className="space-y-5">
@@ -345,8 +415,18 @@ export const HomePage: React.FC<HomePageProps> = ({
             </span>
           </div>
           <div className="mt-3 flex items-baseline gap-1">
-            <span className="text-3xl font-extrabold text-slate-900">{today.durationMinutes}</span>
-            <span className="text-xs font-medium text-slate-500">分钟</span>
+            {today.durationMinutes >= 60 ? (
+              <span className="text-2xl font-extrabold text-slate-900">
+                {formatChineseDurationMin(today.durationMinutes)}
+              </span>
+            ) : (
+              <>
+                <span className="text-3xl font-extrabold text-slate-900">
+                  {today.durationMinutes}
+                </span>
+                <span className="text-xs font-medium text-slate-500">分钟</span>
+              </>
+            )}
           </div>
         </div>
 
@@ -467,7 +547,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     onClick={() => onOpenCourse(dashboard.continueInfo!.courseId)}
                     className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
                   >
-                    课节目录
+                    章节目录
                   </button>
                 </div>
               </div>
@@ -478,18 +558,18 @@ export const HomePage: React.FC<HomePageProps> = ({
             )}
           </div>
 
-          {/* 2. 按月「练习趋势」三折线图（暖橙色句子 + 湖蓝色单词 + 薰衣草紫语法，点击图例可显隐） */}
+          {/* 2. 按月「练习趋势」四折线图（暖橙色句子 + 湖蓝色单词 + 薰衣草紫语法 + 翠绿阅读，点击图例可显隐） */}
           <div className="rounded-2xl bg-white p-5 shadow-xs border border-slate-100">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-orange-500" />
-                <h2 className="text-[15px] font-bold text-slate-900">练习趋势</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <TrendingUp className="h-4 w-4 text-orange-500 shrink-0" />
+                <h2 className="text-[15px] font-bold text-slate-900 mr-0.5">练习趋势</h2>
                 <button
                   type="button"
                   onClick={() => toggleSeries('sentence')}
                   aria-pressed={visibleSeries.sentence}
                   title={visibleSeries.sentence ? '点击隐藏句子折线' : '点击显示句子折线'}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
                     visibleSeries.sentence
                       ? 'bg-orange-50 text-orange-600 hover:bg-orange-100'
                       : 'bg-slate-100 text-slate-400 line-through hover:bg-slate-200/70'
@@ -500,14 +580,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                       visibleSeries.sentence ? 'bg-[#f97316]' : 'bg-slate-300'
                     }`}
                   />
-                  句子 {totalMonthSentences} 句
+                  句子 {totalMonthSentences}
                 </button>
                 <button
                   type="button"
                   onClick={() => toggleSeries('word')}
                   aria-pressed={visibleSeries.word}
                   title={visibleSeries.word ? '点击隐藏单词折线' : '点击显示单词折线'}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
                     visibleSeries.word
                       ? 'bg-blue-50 text-blue-600 hover:bg-blue-100'
                       : 'bg-slate-100 text-slate-400 line-through hover:bg-slate-200/70'
@@ -518,14 +598,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                       visibleSeries.word ? 'bg-[#3b82f6]' : 'bg-slate-300'
                     }`}
                   />
-                  单词 {totalMonthWords} 词
+                  单词 {totalMonthWords}
                 </button>
                 <button
                   type="button"
                   onClick={() => toggleSeries('grammar')}
                   aria-pressed={visibleSeries.grammar}
                   title={visibleSeries.grammar ? '点击隐藏语法折线' : '点击显示语法折线'}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
                     visibleSeries.grammar
                       ? 'bg-violet-50 text-violet-600 hover:bg-violet-100'
                       : 'bg-slate-100 text-slate-400 line-through hover:bg-slate-200/70'
@@ -536,14 +616,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                       visibleSeries.grammar ? 'bg-[#8b5cf6]' : 'bg-slate-300'
                     }`}
                   />
-                  语法 {totalMonthGrammar} 组
+                  语法 {totalMonthGrammar}
                 </button>
                 <button
                   type="button"
                   onClick={() => toggleSeries('reading')}
                   aria-pressed={visibleSeries.reading}
                   title={visibleSeries.reading ? '点击隐藏阅读时间折线' : '点击显示阅读时间折线'}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
                     visibleSeries.reading
                       ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
                       : 'bg-slate-100 text-slate-400 line-through hover:bg-slate-200/70'
@@ -554,7 +634,43 @@ export const HomePage: React.FC<HomePageProps> = ({
                       visibleSeries.reading ? 'bg-[#10b981]' : 'bg-slate-300'
                     }`}
                   />
-                  阅读 {totalMonthReadingMin} 分钟
+                  阅读 {formatChineseDurationMin(totalMonthReadingMin)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleSeries('listening')}
+                  aria-pressed={visibleSeries.listening}
+                  title={visibleSeries.listening ? '点击隐藏听力时间折线' : '点击显示听力时间折线'}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                    visibleSeries.listening
+                      ? 'bg-cyan-50 text-cyan-700 hover:bg-cyan-100'
+                      : 'bg-slate-100 text-slate-400 line-through hover:bg-slate-200/70'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      visibleSeries.listening ? 'bg-[#06b6d4]' : 'bg-slate-300'
+                    }`}
+                  />
+                  听力 {formatChineseDurationMin(totalMonthListeningMin)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleSeries('speaking')}
+                  aria-pressed={visibleSeries.speaking}
+                  title={visibleSeries.speaking ? '点击隐藏口语对话折线' : '点击显示口语对话折线'}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                    visibleSeries.speaking
+                      ? 'bg-pink-50 text-pink-600 hover:bg-pink-100'
+                      : 'bg-slate-100 text-slate-400 line-through hover:bg-slate-200/70'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      visibleSeries.speaking ? 'bg-[#ec4899]' : 'bg-slate-300'
+                    }`}
+                  />
+                  口语 {totalMonthSpeakingTurns}
                 </button>
               </div>
 
@@ -617,7 +733,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 viewBox={`0 0 ${chartW} ${chartH}`}
                 className="h-52 w-full overflow-visible"
                 role="img"
-                aria-label="按月练习趋势双折线图"
+                aria-label="按月练习趋势多维折线图"
               >
                 <defs>
                   <linearGradient id="trendOrangeFill" x1="0" y1="0" x2="0" y2="1">
@@ -636,9 +752,50 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
                     <stop offset="100%" stopColor="#10b981" stopOpacity="0.01" />
                   </linearGradient>
+                  <linearGradient id="trendCyanFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#06b6d4" stopOpacity="0.22" />
+                    <stop offset="100%" stopColor="#06b6d4" stopOpacity="0.01" />
+                  </linearGradient>
+                  <linearGradient id="trendPinkFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#ec4899" stopOpacity="0.22" />
+                    <stop offset="100%" stopColor="#ec4899" stopOpacity="0.01" />
+                  </linearGradient>
                 </defs>
 
+                {/* Subtle Y-axis reference gridlines + scale labels */}
+                {yGridTicks.map((tickVal) => {
+                  const yPos = padT + plotH - (tickVal / maxTrendVal) * plotH;
+                  return (
+                    <g key={`ygrid-${tickVal}`}>
+                      <line
+                        x1={padL}
+                        y1={yPos}
+                        x2={padL + plotW}
+                        y2={yPos}
+                        stroke="#e2e8f0"
+                        strokeDasharray={tickVal === 0 ? undefined : '3 3'}
+                        strokeWidth="1"
+                      />
+                      <text
+                        x={padL - 6}
+                        y={yPos + 3.5}
+                        textAnchor="end"
+                        fontSize="10"
+                        fill="#94a3b8"
+                      >
+                        {tickVal}
+                      </text>
+                    </g>
+                  );
+                })}
+
                 {/* Area Fills */}
+                {visibleSeries.speaking && speakingAreaPath && (
+                  <path d={speakingAreaPath} fill="url(#trendPinkFill)" />
+                )}
+                {visibleSeries.listening && listeningAreaPath && (
+                  <path d={listeningAreaPath} fill="url(#trendCyanFill)" />
+                )}
                 {visibleSeries.reading && readingAreaPath && (
                   <path d={readingAreaPath} fill="url(#trendEmeraldFill)" />
                 )}
@@ -694,6 +851,30 @@ export const HomePage: React.FC<HomePageProps> = ({
                     d={readingLinePath}
                     fill="none"
                     stroke="#10b981"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                )}
+
+                {/* Line 5: Smooth Cyan Listening Time Line */}
+                {visibleSeries.listening && listeningLinePath && (
+                  <path
+                    d={listeningLinePath}
+                    fill="none"
+                    stroke="#06b6d4"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                )}
+
+                {/* Line 6: Smooth Pink Speaking Chat Turns Line */}
+                {visibleSeries.speaking && speakingLinePath && (
+                  <path
+                    d={speakingLinePath}
+                    fill="none"
+                    stroke="#ec4899"
                     strokeWidth="2.6"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -789,6 +970,44 @@ export const HomePage: React.FC<HomePageProps> = ({
                         />
                       </>
                     )}
+                    {visibleSeries.listening && (
+                      <>
+                        <circle
+                          cx={hoveredPt.x}
+                          cy={hoveredPt.yListening}
+                          r="7"
+                          fill="#06b6d4"
+                          fillOpacity="0.22"
+                        />
+                        <circle
+                          cx={hoveredPt.x}
+                          cy={hoveredPt.yListening}
+                          r="4"
+                          fill="#ffffff"
+                          stroke="#06b6d4"
+                          strokeWidth="2.5"
+                        />
+                      </>
+                    )}
+                    {visibleSeries.speaking && (
+                      <>
+                        <circle
+                          cx={hoveredPt.x}
+                          cy={hoveredPt.ySpeaking}
+                          r="7"
+                          fill="#ec4899"
+                          fillOpacity="0.22"
+                        />
+                        <circle
+                          cx={hoveredPt.x}
+                          cy={hoveredPt.ySpeaking}
+                          r="4"
+                          fill="#ffffff"
+                          stroke="#ec4899"
+                          strokeWidth="2.5"
+                        />
+                      </>
+                    )}
                   </>
                 )}
 
@@ -807,13 +1026,20 @@ export const HomePage: React.FC<HomePageProps> = ({
                     {visibleSeries.reading && pt.readingMinutes > 0 && hoveredDayIdx !== idx && (
                       <circle cx={pt.x} cy={pt.yReading} r="2.6" fill="#10b981" />
                     )}
+                    {visibleSeries.listening && pt.listeningMinutes > 0 && hoveredDayIdx !== idx && (
+                      <circle cx={pt.x} cy={pt.yListening} r="2.6" fill="#06b6d4" />
+                    )}
+                    {visibleSeries.speaking && pt.speakingTurns > 0 && hoveredDayIdx !== idx && (
+                      <circle cx={pt.x} cy={pt.ySpeaking} r="2.6" fill="#ec4899" />
+                    )}
                   </React.Fragment>
                 ))}
 
-                {/* X-axis sparse day labels */}
+                {/* X-axis sparse day labels (never collide 30日 with 31日 on 31-day months!) */}
                 {chartPoints.map((pt, idx) => {
                   const isLast = idx === chartPoints.length - 1;
-                  const showTick = pt.day === 1 || pt.day % 5 === 0 || isLast;
+                  const showTick =
+                    pt.day === 1 || isLast || (pt.day % 5 === 0 && pt.day <= chartPoints.length - 3);
                   if (!showTick) return null;
                   return (
                     <text
@@ -829,15 +1055,19 @@ export const HomePage: React.FC<HomePageProps> = ({
                   );
                 })}
 
-                {/* Full-height invisible hover columns */}
+                {/* Exact non-overlapping hover columns */}
                 {chartPoints.map((pt, idx) => {
-                  const colW = plotW / Math.max(1, chartPoints.length - 1);
+                  const stepW = plotW / Math.max(1, chartPoints.length - 1);
+                  const isFirst = idx === 0;
+                  const isLast = idx === chartPoints.length - 1;
+                  const rectX = isFirst ? padL : pt.x - stepW / 2;
+                  const rectW = isFirst || isLast ? stepW / 2 : stepW;
                   return (
                     <rect
                       key={`hit-${pt.dateKey}`}
-                      x={pt.x - colW / 2}
+                      x={rectX}
                       y={0}
-                      width={Math.max(colW, 12)}
+                      width={Math.max(1, rectW)}
                       height={chartH}
                       fill="transparent"
                       className="cursor-crosshair"
@@ -891,13 +1121,34 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <div className="mt-1 flex items-center gap-2">
                       <span className="h-2.5 w-2.5 rounded-full bg-[#10b981]" />
                       <span className="text-slate-200">
-                        阅读时间：<strong className="text-white font-bold">{hoveredPt.readingMinutes}</strong> 分钟
+                        阅读时间：<strong className="text-white font-bold">{formatChineseDurationMin(hoveredPt.readingMinutes)}</strong>
+                      </span>
+                    </div>
+                  )}
+                  {visibleSeries.listening && (
+                    <div className="mt-1 flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#06b6d4]" />
+                      <span className="text-slate-200">
+                        听力时间：<strong className="text-white font-bold">{formatChineseDurationMin(hoveredPt.listeningMinutes)}</strong>
+                      </span>
+                    </div>
+                  )}
+                  {visibleSeries.speaking && (
+                    <div className="mt-1 flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#ec4899]" />
+                      <span className="text-slate-200">
+                        口语对话：<strong className="text-white font-bold">{hoveredPt.speakingTurns}</strong> 句
+                        {hoveredPt.speakingMinutes > 0 && (
+                          <span className="ml-1 text-[10px] text-slate-400">
+                            ({hoveredPt.speakingSessions} 场 · {formatChineseDurationMin(hoveredPt.speakingMinutes)})
+                          </span>
+                        )}
                       </span>
                     </div>
                   )}
                   {hoveredPt.minutes > 0 && (
                     <div className="mt-1 pl-4 text-[11px] text-slate-400">
-                      学习时长：{hoveredPt.minutes} 分钟
+                      学习时长：{formatChineseDurationMin(hoveredPt.minutes)}
                     </div>
                   )}
                 </div>

@@ -26,6 +26,8 @@ import {
   X,
 } from 'lucide-react';
 import { CourseCover } from '../components/CourseCover';
+import { ContentTypeBadges, RoomModeBadges } from '../components/CourseTagBadges';
+import { getCourseLevelMeta } from '../lib/courseLevel';
 import {
   formatGrammarChapterTitle,
   getDeckExistingDedupeLists,
@@ -762,14 +764,20 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
 
   return (
     <div className="space-y-5">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-blue-600 transition cursor-pointer"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        返回语法列表
-      </button>
+      <div className="sticky-detail-bar sticky -top-4 sm:-top-6 md:-top-7 z-20 -mx-4 sm:-mx-6 md:-mx-7 -mt-4 sm:-mt-6 md:-mt-7 px-4 sm:px-6 md:px-7 py-2.5 flex items-center gap-2.5 backdrop-blur-md border-b">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="返回语法列表"
+          className="inline-flex h-8 w-8 md:h-auto md:w-auto items-center justify-center md:justify-start gap-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-blue-600 transition cursor-pointer shrink-0"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span className="hidden md:inline">返回语法列表</span>
+        </button>
+        <span className="text-xs sm:text-sm font-bold text-slate-700 truncate md:hidden">
+          {deck.title}
+        </span>
+      </div>
 
       {/* Hero Deck Card (1:1 aligned with CourseDetailPage) */}
       <div className="flex flex-col md:flex-row gap-6 rounded-2xl bg-white p-6 shadow-xs border border-slate-100">
@@ -782,17 +790,27 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
 
         <div className="flex flex-1 flex-col justify-between">
           <div>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-extrabold text-slate-900">{deck.title}</h1>
-              <span className="rounded-md bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-600 border border-blue-100">
-                {deck.modeTag}
+              <span
+                className={`rounded-md px-2.5 py-0.5 text-xs font-bold ${
+                  getCourseLevelMeta(deck.level).badgeClass
+                }`}
+              >
+                {getCourseLevelMeta(deck.level).label}
               </span>
+              <ContentTypeBadges types={deck.contentTypes} />
               <span className="rounded-md bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                {deck.isCustom ? 'AI / 自建' : '核心语法'}
+                {deck.isCustom ? '我的自建' : deck.category}
               </span>
             </div>
 
             <p className="mt-2 text-sm text-slate-500 leading-relaxed">{deck.description}</p>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-slate-400">学习模式：</span>
+              <RoomModeBadges modes={deck.roomModes} compact />
+            </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-400">
               {isArticleDeck ? (
@@ -846,14 +864,14 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
           </div>
 
           {/* Action Buttons Row: 继续学习(第X章第Y组) + AI 新增章节/添加新知识 + 阅读模式速览 + 加入/移出 + 删除 */}
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          <div className="mt-5 flex flex-wrap items-center gap-2">
             {resumeChapterStat && (
               <>
                 {isReadingDeck && !isWordlinkDeck ? (
                   <button
                     type="button"
                     onClick={() => onStartChapter(resumeChapterStat.chapter.id, 'read', 0)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#2563eb] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1d4ed8] transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563eb] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1d4ed8] transition cursor-pointer whitespace-nowrap"
                   >
                     <BookOpen className="h-4 w-4" />
                     {completedChapters > 0
@@ -866,7 +884,7 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
                     onClick={() =>
                       onStartChapter(resumeChapterStat.chapter.id, 'learn', resumeGroupIdx)
                     }
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#2563eb] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1d4ed8] transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563eb] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1d4ed8] transition cursor-pointer whitespace-nowrap"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     {hasAnyLearningProgress
@@ -881,7 +899,7 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
             <button
               type="button"
               onClick={openAddChapterModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs hover:opacity-95 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-3.5 py-2.5 text-sm font-bold text-white shadow-xs hover:opacity-95 transition cursor-pointer whitespace-nowrap"
             >
               <FolderPlus className="h-4 w-4" />
               {isArticleDeck ? 'AI 添加新知识' : 'AI 新增章节'}
@@ -891,25 +909,52 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => onStartChapter(resumeChapterStat.chapter.id, 'read', 0)}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-blue-200 hover:bg-blue-50/50 hover:text-blue-700 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:border-blue-200 hover:bg-blue-50/50 hover:text-blue-700 transition cursor-pointer whitespace-nowrap"
               >
                 <BookOpen className="h-4 w-4" />
                 阅读模式速览
               </button>
             )}
 
+            {/* Quick-jump to first weak/mistake group if any mistakes recorded */}
+            {!isReadingDeck &&
+              (() => {
+                let firstWeak: { chapterId: string; groupIdx: number } | null = null;
+                let weakCount = 0;
+                for (const ch of effectiveChapters) {
+                  ch.groups.forEach((g, idx) => {
+                    if ((progressMap[g.id]?.mistakeCount || 0) > 0) {
+                      weakCount += 1;
+                      if (!firstWeak) firstWeak = { chapterId: ch.id, groupIdx: idx };
+                    }
+                  });
+                }
+                if (!firstWeak || weakCount === 0) return null;
+                const target = firstWeak as { chapterId: string; groupIdx: number };
+                return (
+                  <button
+                    type="button"
+                    onClick={() => onStartChapter(target.chapterId, 'learn', target.groupIdx)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer whitespace-nowrap"
+                  >
+                    <AlertTriangle className="h-4 w-4" />
+                    仅练薄弱组 ({weakCount})
+                  </button>
+                );
+              })()}
+
             <button
               type="button"
               disabled={togglingJoin}
               onClick={() => void handleToggleJoin()}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition cursor-pointer whitespace-nowrap ${
                 deck.isJoined
                   ? 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                   : 'border border-blue-200 bg-blue-50/60 text-blue-700 hover:bg-blue-100'
               }`}
             >
               {deck.isJoined ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-              {deck.isJoined ? '已加入我的课程' : '加入课程'}
+              {deck.isJoined ? '已加入课程' : '加入课程'}
             </button>
 
             {isBuiltinProtected ? (
@@ -921,7 +966,7 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
                   type="button"
                   disabled
                   aria-disabled="true"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-400 cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm font-semibold text-slate-400 cursor-not-allowed whitespace-nowrap"
                 >
                   <Trash2 className="h-4 w-4" />
                   删除课程
@@ -934,7 +979,7 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => setDeleteOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 px-3.5 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer whitespace-nowrap"
               >
                 <Trash2 className="h-4 w-4" />
                 删除课程
@@ -954,8 +999,8 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
               <Layers className="h-5 w-5" />
             </span>
-            <div>
-              <div className="text-lg font-extrabold text-slate-900">
+            <div className="min-w-0">
+              <div className="text-base sm:text-lg font-extrabold text-slate-900 whitespace-nowrap">
                 {loading
                   ? '-'
                   : isArticleDeck || isWordlinkDeck
@@ -973,11 +1018,11 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
           </div>
 
           <div className="flex items-center gap-3 rounded-xl bg-[#f8fafe] p-4 border border-slate-100">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600">
               <CheckCircle2 className="h-5 w-5" />
             </span>
-            <div>
-              <div className="text-lg font-extrabold text-slate-900">
+            <div className="min-w-0">
+              <div className="text-base sm:text-lg font-extrabold text-slate-900 whitespace-nowrap">
                 {loading
                   ? '-'
                   : isArticleDeck
@@ -1086,8 +1131,8 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
                   max={Math.max(1, effectiveChapters.length)}
                   value={wordlinkJumpInput}
                   onChange={(e) => setWordlinkJumpInput(e.target.value)}
-                  placeholder="1-333"
-                  className="w-16 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-center text-xs font-bold text-slate-700 outline-none focus:border-blue-500"
+                  placeholder={`1-${effectiveChapters.length || 333}`}
+                  className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-center text-xs font-bold text-slate-700 outline-none focus:border-blue-500"
                 />
                 <button
                   type="submit"
@@ -1357,15 +1402,18 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
                     <div className="flex flex-wrap gap-2">
                       {chapter.groups.map((g, gIdx) => {
                         const done = Boolean(progressMap[g.id]?.isCompleted);
+                        const mistakes = progressMap[g.id]?.mistakeCount || 0;
                         return (
                           <button
                             key={g.id}
                             type="button"
                             onClick={() => onStartChapter(chapter.id, 'learn', gIdx)}
                             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                              done
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700'
+                              mistakes > 0 && !done
+                                ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                                : done
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                  : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700'
                             }`}
                           >
                             <span className="font-mono text-[10px] opacity-60">
@@ -1373,6 +1421,11 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
                             </span>
                             <span>{g.contrastWords.join(' / ')}</span>
                             <span className="text-[10px] opacity-55">({g.sentences.length}句)</span>
+                            {mistakes > 0 && (
+                              <span className="rounded bg-rose-100 px-1 py-0.2 text-[10px] font-bold text-rose-700">
+                                错{mistakes}
+                              </span>
+                            )}
                             {done && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
                           </button>
                         );
@@ -1498,13 +1551,13 @@ export const GrammarDetailPage: React.FC<GrammarDetailPageProps> = ({
               {materialModal.kind === 'add-chapter' && (
                 <div>
                   <label className="mb-1.5 block text-xs font-bold text-slate-700">
-                    新章节标题（留空后缀将自动按顺序命名，如「第{toChineseChapterNumber(deck.chapters.length + 1)}章：...」）
+                    新章节标题（留空后缀将自动按顺序命名，如「第{toChineseChapterNumber(effectiveChapters.length + 1)}章：...」）
                   </label>
                   <input
                     type="text"
                     value={chapterTitleInput}
                     onChange={(e) => setChapterTitleInput(e.target.value)}
-                    placeholder={`例如：第${toChineseChapterNumber(deck.chapters.length + 1)}章：雅思/职场高频易混词进阶`}
+                    placeholder={`例如：第${toChineseChapterNumber(effectiveChapters.length + 1)}章：雅思/职场高频易混词进阶`}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:bg-white outline-none"
                   />
                 </div>

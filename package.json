@@ -5,11 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "tts:local": "HF_HUB_DISABLE_XET=1 HF_HUB_OFFLINE=1 \"${VOICE_TTS_DIR:-../voiceTTS}/start_webui\" --host 127.0.0.1 --port 8765 --preload enen",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
-    "db:migrate:local": "wrangler d1 migrations apply juyou-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply juyou-db --remote",
+    "db:migrate:local": "wrangler d1 migrations apply enenlish-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply enenlish-db --remote",
+    "r2:check": "node scripts/check-r2-quota.mjs",
+    "db:migrate:progress": "node scripts/migrate-local-progress-to-remote.mjs",
+    "deploy:release": "bash scripts/deploy.sh",
     "deploy": "vite build && wrangler deploy"
   },
   "dependencies": {

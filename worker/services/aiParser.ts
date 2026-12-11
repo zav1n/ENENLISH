@@ -213,7 +213,7 @@ async function fetchQuickGloss(word: string): Promise<{ ipa: string; meaning: st
   try {
     const resp = await fetch(
       `https://dict.youdao.com/suggest?num=1&ver=3.0&doctype=json&cache=false&le=en&q=${encodeURIComponent(lower)}`,
-      { headers: { 'User-Agent': 'Mozilla/5.0' } }
+      { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(4500) }
     );
     if (resp.ok) {
       const data = (await resp.json()) as { data?: { entries?: Array<{ entry: string; explain: string }> } };
@@ -232,6 +232,30 @@ export async function builtinSmartParse(
 ): Promise<Omit<SeedSentence, 'id'>[]> {
   const results: Omit<SeedSentence, 'id'>[] = [];
 
+  // Deduplicate unknown gloss lookups across ALL pairs and cap at 25 outbound subrequests
+  // so Cloudflare Workers Free-tier 50-subrequest limit is never exceeded!
+  const allCandidateWords: string[] = [];
+  const seenCandidate = new Set<string>();
+  for (const pair of pairs) {
+    const tokens = pair.en.trim().match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) || [];
+    for (const tok of tokens) {
+      const lower = tok.toLowerCase();
+      if (!seenCandidate.has(lower) && !COMMON_CN_WORDS[lower]) {
+        seenCandidate.add(lower);
+        allCandidateWords.push(lower);
+      }
+    }
+  }
+
+  const sharedGlossMap = new Map<string, { ipa: string; meaning: string }>();
+  const batchToFetch = allCandidateWords.slice(0, 25);
+  await Promise.all(
+    batchToFetch.map(async (w) => {
+      const g = await fetchQuickGloss(w);
+      sharedGlossMap.set(w, g);
+    })
+  );
+
   for (const pair of pairs) {
     const cleanEn = pair.en.trim();
     const rawTokens = cleanEn.match(/[A-Za-z0-9]+(?:'[A-Za-z]+)?|[.,!?;:]/g) || [];
@@ -239,17 +263,21 @@ export async function builtinSmartParse(
     const phonetics: WordPhonetic[] = [];
     const fragments: GrammarFragment[] = [];
 
-    const uniqueWords = Array.from(
-      new Set(rawTokens.filter((t) => /[A-Za-z]/.test(t)).map((t) => t.toLowerCase()))
-    ).slice(0, 12);
-
     const glossMap = new Map<string, { ipa: string; meaning: string }>();
-    await Promise.all(
-      uniqueWords.map(async (w) => {
-        const g = await fetchQuickGloss(w);
-        glossMap.set(w, g);
-      })
-    );
+    for (const tok of rawTokens) {
+      if (!/[A-Za-z]/.test(tok)) continue;
+      const lower = tok.toLowerCase();
+      if (COMMON_CN_WORDS[lower]) {
+        glossMap.set(lower, {
+          ipa: COMMON_CN_WORDS[lower].ipa,
+          meaning: COMMON_CN_WORDS[lower].meaning,
+        });
+      } else if (sharedGlossMap.has(lower)) {
+        glossMap.set(lower, sharedGlossMap.get(lower)!);
+      } else {
+        glossMap.set(lower, { ipa: `/${lower}/`, meaning: lower });
+      }
+    }
 
     let seenVerb = false;
     const isQuestion = cleanEn.endsWith('?');
@@ -450,7 +478,30 @@ function normalizeBaseUrl(raw: string): string {
     .replace(/\/+$/, '');
 }
 
-function resolveProviderEndpoint(config: AIRequestConfig): { baseUrl: string; model: string; apiKey: string } {
+function validateExternalApiUrl(urlStr: string): string | null {
+  try {
+    const u = new URL(urlStr);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') {
+      return 'API Base URL 仅支持 http/https 协议';
+    }
+    const host = u.hostname.toLowerCase();
+    // Block cloud metadata endpoints & link-local SSRF targets (allow localhost/127.0.0.1 for local Ollama/LMStudio)
+    if (
+      host === '169.254.169.254' ||
+      host === 'metadata.google.internal' ||
+      host === 'metadata.goog' ||
+      host.startsWith('169.254.') ||
+      host === '0.0.0.0'
+    ) {
+      return '出于安全考虑，不允许访问内网元数据地址';
+    }
+    return null;
+  } catch {
+    return 'API Base URL 格式无效';
+  }
+}
+
+export function resolveProviderEndpoint(config: AIRequestConfig): { baseUrl: string; model: string; apiKey: string } {
   const preset = AI_PROVIDER_PRESETS.find((p) => p.id === config.provider);
   // For named presets (e.g. groq-free, gemini-free, zhipu-free), always use the canonical preset URL
   // to avoid stale Base URLs left over from another provider causing 404s!
@@ -474,6 +525,8 @@ export async function fetchProviderModels(
 
   const { baseUrl, apiKey } = resolveProviderEndpoint(config);
   if (!baseUrl) return { ok: false, models: [], error: '请先填写 API Base URL' };
+  const urlErr = validateExternalApiUrl(baseUrl);
+  if (urlErr) return { ok: false, models: [], error: urlErr };
   if (!apiKey && !baseUrl.includes('localhost') && !baseUrl.includes('127.0.0.1')) {
     return { ok: false, models: [], error: '请先填写 API Key 再拉取模型列表' };
   }
@@ -514,7 +567,7 @@ export async function fetchProviderModels(
   }
 }
 
-async function callLLM(
+export async function callLLM(
   systemPrompt: string,
   userPrompt: string,
   config: AIRequestConfig,
@@ -960,7 +1013,7 @@ JSON 结构要求（二选一，由 deckType 决定）：
           const answer = String(s.answer || '').trim();
           if (!template || !answer) return;
           if (!template.includes('___')) {
-            const re = new RegExp(`\\b${answer.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}\\b`, 'i');
+            const re = new RegExp(`\\b${answer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
             if (re.test(template)) {
               template = template.replace(re, '___');
             } else {

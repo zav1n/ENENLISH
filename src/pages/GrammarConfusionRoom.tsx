@@ -22,17 +22,29 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { CollapsibleRoomHeader } from '../components/CollapsibleRoomHeader';
+import { IdlePauseSettingControl } from '../components/IdlePauseSettingControl';
 import { IdleReminderModal } from '../components/IdleReminderModal';
+import { RoomModalShell } from '../components/RoomModalShell';
+import { RoomModeSwitcher } from '../components/RoomModeSwitcher';
 import { WordDetailPopover, type WordPopoverData } from '../components/WordDetailPopover';
+import { useMobileRoomViewport } from '../hooks/useMobileRoomViewport';
 import {
   getGrammarDeckById,
   type GrammarConfusionGroup,
   type GrammarSentenceItem,
 } from '../data/grammarConfusionData';
+import { useFullscreen } from '../hooks/useFullscreen';
 import { api } from '../lib/api';
+import { formatTimer } from '../lib/format';
 import { saveGrammarLastPos } from '../lib/lastStudyPosition';
 import { soundEngine } from '../lib/sound';
-import { playSpeechText, stopCurrentSpeech } from '../lib/speech';
+import {
+  playSpeechText,
+  prefetchSpeech,
+  stopCurrentSpeech,
+  warmActiveTtsIfNeeded,
+} from '../lib/speech';
 import type { AppSettingsData, GrammarGroupProgressItem } from '../types';
 
 export interface GrammarConfusionRoomProps {
@@ -109,12 +121,6 @@ function saveGrammarPrefs(prefs: GrammarRoomPrefs): void {
   }
 }
 
-function formatTimer(sec: number): string {
-  const m = String(Math.floor(sec / 60)).padStart(2, '0');
-  const s = String(sec % 60).padStart(2, '0');
-  return `${m}:${s}`;
-}
-
 export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
   deckId,
   customDecks = [],
@@ -155,7 +161,6 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogChapterTab, setCatalogChapterTab] = useState(initialChapterId);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [speakingSentenceId, setSpeakingSentenceId] = useState<string | null>(null);
   const [wordPopover, setWordPopover] = useState<WordPopoverData | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -176,6 +181,12 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
   const idleReminderMinutes = Math.max(1, settings.idleReminderMinutes || 5);
 
   const isLight = settings.theme === 'light';
+  const {
+    navCollapsed,
+    toggleNav,
+    handleMainScroll,
+    roomStyle,
+  } = useMobileRoomViewport();
 
   const chapter = useMemo(() => {
     if (!deck) return null;
@@ -223,25 +234,49 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
   }, [deckId]);
 
   // Reset idle pause whenever switching into/out of reading mode
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+
   useEffect(() => {
     lastActivityRef.current = Date.now();
     if (mode === 'read') setIdlePaused(false);
   }, [mode]);
 
-  // Activity tracker for idle pause reminder (active in learn mode only)
+  // Activity tracker (covers keyboard, pointer, wheel, scroll for both learn idle-pause & read passive cap)
   useEffect(() => {
     const bump = () => {
       if (!idlePaused) lastActivityRef.current = Date.now();
     };
     window.addEventListener('keydown', bump, true);
     window.addEventListener('pointerdown', bump, true);
+    window.addEventListener('wheel', bump, { capture: true, passive: true });
+    window.addEventListener('scroll', bump, { capture: true, passive: true });
     return () => {
       window.removeEventListener('keydown', bump, true);
       window.removeEventListener('pointerdown', bump, true);
+      window.removeEventListener('wheel', bump, true);
+      window.removeEventListener('scroll', bump, true);
     };
   }, [idlePaused]);
 
-  // Study timer (auto-pauses when tab is hidden, entire deck finished, or idle in learn mode)
+  const flushDurationToServer = useCallback(
+    (minThreshold = 2, keepalive = false) => {
+      const delta = Math.max(0, elapsedSecRef.current - lastDurationFlushSecRef.current);
+      if (delta < minThreshold) return;
+      lastDurationFlushSecRef.current = elapsedSecRef.current;
+      const chunk = Math.min(600, delta);
+      const isReadingNow = modeRef.current === 'read';
+      void api
+        .pingStudyDuration(chunk, deckId, isReadingNow ? chunk : 0, {
+          isGrammar: true,
+          keepalive,
+        })
+        .catch(() => undefined);
+    },
+    [deckId]
+  );
+
+  // Study timer + 20s periodic heartbeat + pagehide flush (never loses Learn or Read duration!)
   useEffect(() => {
     const id = window.setInterval(() => {
       if (document.visibilityState === 'hidden' || deckFinishedRef.current) return;
@@ -251,23 +286,34 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
         idleReminderEnabled &&
         Date.now() - lastActivityRef.current >= idleReminderMinutes * 60 * 1000
       ) {
+        flushDurationToServer(1, false);
         setIdlePaused(true);
+        return;
+      }
+      // In read mode, never pop up an idle modal, but pause silent timer after 5 min inactivity
+      if (mode === 'read' && Date.now() - lastActivityRef.current >= 5 * 60 * 1000) {
         return;
       }
       setElapsedSec((prev) => {
         elapsedSecRef.current = prev + 1;
         return prev + 1;
       });
+      if (elapsedSecRef.current - lastDurationFlushSecRef.current >= 20) {
+        flushDurationToServer(20, false);
+      }
     }, 1000);
-    return () => window.clearInterval(id);
-  }, [mode, idlePaused, idleReminderEnabled, idleReminderMinutes]);
 
-  // Fullscreen sync
-  useEffect(() => {
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
+    const onPageHide = () => flushDurationToServer(1, true);
+    window.addEventListener('pagehide', onPageHide);
+
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('pagehide', onPageHide);
+      flushDurationToServer(2, true);
+    };
+  }, [mode, idlePaused, idleReminderEnabled, idleReminderMinutes, flushDurationToServer]);
+
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   // Clean up audio & timers on unmount
   useEffect(() => {
@@ -330,6 +376,17 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
     initGroupState(currentGroup, progressMap[currentGroup.id], false);
   }, [chapterId, currentGroup, progressLoaded, progressMap, initGroupState]);
 
+  // Proactively warm up remote TTS & prefetch current group's sentences for 0ms playback on answer!
+  useEffect(() => {
+    warmActiveTtsIfNeeded();
+    if (!currentGroup) return;
+    for (const s of currentGroup.sentences.slice(0, 3)) {
+      if (s.fullSentence) {
+        prefetchSpeech(s.fullSentence, settings.accent);
+      }
+    }
+  }, [currentGroup, settings.accent]);
+
   // Remember exact last-studied chapter & group ONLY in learn mode (peeking at Read Mode must never overwrite learning cursor!)
   useEffect(() => {
     if (!chapter || !currentGroup || mode !== 'learn') return;
@@ -371,36 +428,13 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
     }
   }, []);
 
-  const flushDurationDelta = useCallback((): number => {
-    const delta = Math.max(0, elapsedSecRef.current - lastDurationFlushSecRef.current);
-    lastDurationFlushSecRef.current = elapsedSecRef.current;
-    return delta;
-  }, []);
-
   const handleExit = useCallback(async () => {
     clearPendingTimers();
     stopCurrentSpeech();
-    const pendingSec = flushDurationDelta();
-    if (pendingSec >= 3 && currentGroup && chapter) {
-      await api
-        .pingStudyDuration(pendingSec, deckId, mode === 'read' ? pendingSec : 0)
-        .catch(() => undefined);
-    }
+    flushDurationToServer(1, false);
     onProgressChanged();
     onExit();
-  }, [clearPendingTimers, flushDurationDelta, currentGroup, chapter, deckId, mode, onProgressChanged, onExit]);
-
-  const toggleFullscreen = async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
-      }
-    } catch {
-      // ignore
-    }
-  };
+  }, [clearPendingTimers, flushDurationToServer, onProgressChanged, onExit]);
 
   const handleSpeakSentence = useCallback(
     async (sentence: GrammarSentenceItem, e?: React.MouseEvent) => {
@@ -546,6 +580,35 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
         setShakeSeqMap((prev) => ({ ...prev, [sentence.id]: (prev[sentence.id] || 0) + 1 }));
         groupMistakesRef.current += 1;
         soundEngine.playError(settings.sfxVolume);
+        // Persist mistake immediately to D1 so mid-group exit never loses mistakes!
+        const partialDone = currentGroup.sentences
+          .filter((s) => solvedIds[s.id])
+          .map((s) => s.id);
+        void api
+          .recordGrammarProgress({
+            deckId,
+            chapterId: chapter.id,
+            groupId: currentGroup.id,
+            completedSentenceIds: partialDone,
+            isGroupCompleted: false,
+            mistakeDelta: 1,
+            durationSeconds: 0,
+          })
+          .then((res) => {
+            setProgressMap((prev) => ({
+              ...prev,
+              [currentGroup.id]: {
+                chapterId: chapter.id,
+                groupId: currentGroup.id,
+                completedSentenceIds: res.completedSentenceIds,
+                isCompleted: res.isCompleted,
+                completedCount: res.completedCount,
+                mistakeCount: res.mistakeCount,
+                lastPracticedAt: new Date().toISOString(),
+              },
+            }));
+          })
+          .catch(() => undefined);
         return;
       }
 
@@ -589,8 +652,7 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
         groupCreditedRef.current = true;
       }
 
-      const durationDelta = allDone ? flushDurationDelta() : 0;
-      const mistakeDelta = allDone ? groupMistakesRef.current : 0;
+      // Duration is recorded solely via periodic pingStudyDuration + pagehide flush; mistakes are recorded immediately on wrong pick
       if (allDone) {
         groupMistakesRef.current = 0;
       }
@@ -604,8 +666,8 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
           completedSentenceIds,
           isGroupCompleted: allDone,
           incrementGroupCompletion: shouldCreditCompletion,
-          mistakeDelta,
-          durationSeconds: durationDelta,
+          mistakeDelta: 0,
+          durationSeconds: 0,
         })
         .then((res) => {
           setProgressMap((prev) => ({
@@ -701,7 +763,6 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
       prefs.nextSentenceWaitSec,
       prefs.autoNextGroup,
       handleSpeakSentence,
-      flushDurationDelta,
       deckId,
       onProgressChanged,
       clearPendingTimers,
@@ -860,7 +921,11 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
 
   if (!deck || !chapter || !currentGroup) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center bg-[#081020] text-slate-300 p-6">
+      <div
+        className={`flex h-dvh flex-col items-center justify-center p-6 ${
+          isLight ? 'bg-[#f4f7fb] text-slate-700' : 'bg-[#081020] text-slate-300'
+        }`}
+      >
         <p className="text-sm">未找到对应语法章节数据</p>
         <button
           type="button"
@@ -895,16 +960,17 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
 
   return (
     <div
-      className={`relative flex h-screen w-full flex-col overflow-hidden transition-colors duration-300 select-none ${
+      className={`relative flex w-full flex-col overflow-hidden transition-colors duration-300 select-none ${
         isLight ? 'bg-[#f4f7fb] text-slate-900' : 'bg-[#081020] text-slate-100'
       }`}
       style={
         !isLight
           ? {
+              ...roomStyle,
               backgroundImage:
                 'radial-gradient(circle at 50% 0%, rgba(37,99,235,0.16), transparent 55%), radial-gradient(circle at 80% 100%, rgba(14,165,233,0.09), transparent 45%)',
             }
-          : undefined
+          : roomStyle
       }
     >
       {/* Top 3px gradient progress bar (consistent with PracticeRoom) */}
@@ -915,9 +981,16 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
         />
       </div>
 
-      {/* ==================== TOP HEADER BAR (Aligned with VocabLearnRoom & PracticeRoom) ==================== */}
+      {/* ==================== TOP HEADER BAR (Animated Collapsible on Mobile) ==================== */}
+      <CollapsibleRoomHeader
+        collapsed={navCollapsed}
+        onToggle={toggleNav}
+        onBack={() => void handleExit()}
+        backLabel="返回章节目录"
+        isLight={isLight}
+      >
       <header
-        className={`relative z-30 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b shrink-0 ${
+        className={`relative z-30 flex flex-wrap items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 py-2.5 sm:py-3 border-b shrink-0 ${
           isLight ? 'border-slate-200 bg-white/90' : 'border-white/8 bg-[#0b1529]/85'
         } backdrop-blur-md`}
       >
@@ -1028,42 +1101,14 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
           </div>
         </div>
 
-        {/* Right Controls: Learn/Read Segmented Pill + Fullscreen + Settings Gear */}
+        {/* Right Controls: Adaptive Room Mode Switcher (填空 / 阅读) + Fullscreen + Settings Gear */}
         <div className="flex items-center gap-2">
-          <div
-            className={`inline-flex items-center rounded-xl p-0.5 border text-xs font-bold ${
-              isLight ? 'border-slate-200 bg-slate-100' : 'border-white/10 bg-white/5'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => setMode('learn')}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 transition cursor-pointer ${
-                mode === 'learn'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : isLight
-                    ? 'text-slate-500 hover:text-slate-800'
-                    : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <GraduationCap className="h-3.5 w-3.5" />
-              学习
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('read')}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 transition cursor-pointer ${
-                mode === 'read'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : isLight
-                    ? 'text-slate-500 hover:text-slate-800'
-                    : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              阅读
-            </button>
-          </div>
+          <RoomModeSwitcher
+            modes={deck?.roomModes?.length ? deck.roomModes : ['fill', 'read']}
+            activeMode={mode === 'read' ? 'read' : 'fill'}
+            onChange={(nextMode) => setMode(nextMode === 'read' ? 'read' : 'learn')}
+            isLight={isLight}
+          />
 
           <button
             type="button"
@@ -1094,10 +1139,16 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
           </button>
         </div>
       </header>
+      </CollapsibleRoomHeader>
 
       {/* ==================== MAIN SCROLLABLE STAGE ==================== */}
-      <main className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 sm:py-8">
-        <div className="mx-auto max-w-3xl space-y-6 pb-6">
+      <main
+        onScroll={handleMainScroll}
+        className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-6 pb-6 md:py-8 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          navCollapsed ? 'pt-[calc(3.5rem+env(safe-area-inset-top))]' : 'pt-5'
+        }`}
+      >
+        <div className="mx-auto max-w-3xl space-y-4 sm:space-y-6 pb-4 sm:pb-6">
           {/* 1. 顶部词组与口诀区（公用区域：无边框大字对比词 + 小号 vs 与进度 + 无边框口诀） */}
           <section className="flex flex-col items-center text-center space-y-2.5">
             {/* 第一行（易混词组）：大号无边框对比词 + 小号 vs + 小号进度 */}
@@ -1721,40 +1772,6 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
               </section>
             )}
 
-          {/* Group Completion CTA in Learn Mode: clean borderless button + Enter shortcut */}
-          {mode === 'learn' && isGroupAllSolved && (
-            <div className="flex justify-center pt-2 animate-fade-up">
-              {hasNextGroupInChapter || nextChapter ? (
-                <button
-                  type="button"
-                  onClick={handleGoNextGroup}
-                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-blue-500 transition cursor-pointer"
-                >
-                  <span>
-                    {hasNextGroupInChapter
-                      ? '恭喜通关，下一组'
-                      : `恭喜通关，进入第 ${nextChapter!.orderIndex} 章`}
-                  </span>
-                  <ArrowRight className="h-4 w-4" />
-                  <span className="ml-0.5 rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-mono">
-                    Enter
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void handleExit()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 transition cursor-pointer"
-                >
-                  <span>恭喜通关，返回目录</span>
-                  <span className="ml-0.5 rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-mono">
-                    Enter
-                  </span>
-                </button>
-              )}
-            </div>
-          )}
-
           {mode === 'read' && (
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <button
@@ -1807,46 +1824,74 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
         </div>
       </main>
 
-      {/* ==================== 3. 底部固定词库（仅学习模式常驻，选项点击不消失） ==================== */}
+      {/* ==================== 3. 底部固定词库 / 通关下一组（学习模式常驻底部） ==================== */}
       {mode === 'learn' && (
         <footer
-          className={`relative z-20 shrink-0 border-t px-4 sm:px-6 py-4 backdrop-blur-md ${
+          className={`relative z-20 shrink-0 border-t px-3 sm:px-6 py-2.5 sm:py-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] backdrop-blur-md ${
             isLight ? 'border-slate-200 bg-white/95' : 'border-white/10 bg-[#0b1529]/92'
           }`}
         >
           <div className="mx-auto max-w-3xl">
-            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-              {currentGroup.options.map((opt, idx) => (
-                <button
-                  key={opt}
-                  type="button"
-                  disabled={isGroupAllSolved}
-                  onClick={() => handlePickOption(opt)}
-                  className={`group relative inline-flex items-center gap-2 rounded-xl border px-5 py-2.5 text-sm sm:text-base font-extrabold transition ${
-                    isGroupAllSolved
-                      ? isLight
-                        ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-default opacity-60'
-                        : 'border-white/8 bg-white/4 text-slate-500 cursor-default opacity-50'
-                      : isLight
+            {isGroupAllSolved ? (
+              <div className="flex justify-center animate-fade-up">
+                {hasNextGroupInChapter || nextChapter ? (
+                  <button
+                    type="button"
+                    onClick={handleGoNextGroup}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 sm:py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-600/25 hover:bg-blue-500 active:scale-[0.99] transition cursor-pointer"
+                  >
+                    <span>
+                      {hasNextGroupInChapter
+                        ? '恭喜通关，下一组'
+                        : `恭喜通关，进入第 ${nextChapter!.orderIndex} 章`}
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
+                    <span className="hidden sm:inline-block ml-0.5 rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-mono">
+                      Enter
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleExit()}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 sm:py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/25 hover:bg-emerald-500 active:scale-[0.99] transition cursor-pointer"
+                  >
+                    <span>恭喜通关，返回目录</span>
+                    <span className="hidden sm:inline-block ml-0.5 rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-mono">
+                      Enter
+                    </span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+                {currentGroup.options.map((opt, idx) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => handlePickOption(opt)}
+                    className={`group relative inline-flex items-center gap-2 rounded-xl border px-5 py-2.5 text-sm sm:text-base font-extrabold transition ${
+                      isLight
                         ? 'border-slate-200 bg-white text-slate-800 shadow-xs hover:-translate-y-0.5 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 active:translate-y-0 cursor-pointer'
                         : 'border-white/15 bg-white/[0.07] text-slate-100 shadow-md hover:-translate-y-0.5 hover:border-cyan-400/70 hover:bg-cyan-500/18 hover:text-cyan-200 active:translate-y-0 cursor-pointer'
-                  }`}
-                >
-                  {settings.showShortcutHints && !isGroupAllSolved && (
-                    <span
-                      className={`hidden sm:inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-mono font-bold ${
-                        isLight
-                          ? 'bg-slate-100 text-slate-400 group-hover:bg-blue-100 group-hover:text-blue-600'
-                          : 'bg-white/8 text-slate-400 group-hover:bg-cyan-500/20 group-hover:text-cyan-300'
-                      }`}
-                    >
-                      {idx + 1}
-                    </span>
-                  )}
-                  <span>{opt}</span>
-                </button>
-              ))}
-            </div>
+                    }`}
+                  >
+                    {settings.showShortcutHints && (
+                      <span
+                        className={`hidden sm:inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-mono font-bold ${
+                          isLight
+                            ? 'bg-slate-100 text-slate-400 group-hover:bg-blue-100 group-hover:text-blue-600'
+                            : 'bg-white/8 text-slate-400 group-hover:bg-cyan-500/20 group-hover:text-cyan-300'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                    )}
+                    <span>{opt}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </footer>
       )}
@@ -1856,6 +1901,7 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
         data={wordPopover}
         accent={settings.accent}
         speed={settings.ttsSpeed}
+        isLight={isLight}
         onClose={() => setWordPopover(null)}
       />
 
@@ -1880,6 +1926,7 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="关闭目录"
                 onClick={() => setCatalogOpen(false)}
                 className={`rounded-lg p-1.5 transition cursor-pointer ${
                   isLight ? 'text-slate-400 hover:bg-slate-100' : 'text-slate-400 hover:bg-white/10 hover:text-white'
@@ -1891,7 +1938,7 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
 
             {/* Chapter Tabs */}
             <div
-              className={`flex gap-2 border-b px-5 py-3 ${
+              className={`flex gap-2 overflow-x-auto border-b px-5 py-3 ${
                 isLight ? 'border-slate-100 bg-slate-50/70' : 'border-white/8 bg-white/[0.02]'
               }`}
             >
@@ -1903,7 +1950,7 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
                     key={ch.id}
                     type="button"
                     onClick={() => setCatalogChapterTab(ch.id)}
-                    className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                    className={`inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
                       active
                         ? 'bg-blue-600 text-white shadow-xs'
                         : isLight
@@ -1977,33 +2024,42 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
         </div>
       )}
 
-      {/* ==================== 齿轮设置弹窗（点击遮罩不关闭） ==================== */}
-      {settingsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs select-text">
-          <div
-            className={`w-full max-w-md rounded-2xl border p-5 shadow-2xl ${
-              isLight
-                ? 'border-slate-200 bg-white text-slate-900'
-                : 'border-white/12 bg-[#0d182d] text-slate-100'
-            }`}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200/15">
-              <div className="flex items-center gap-2">
-                <Settings className="h-4 w-4 text-blue-500" />
-                <h3 className="text-base font-extrabold">单词混淆解析设置</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(false)}
-                className={`rounded-lg p-1.5 transition cursor-pointer ${
-                  isLight ? 'text-slate-400 hover:bg-slate-100' : 'text-slate-400 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-4 max-h-[62vh] overflow-y-auto pr-0.5 space-y-2.5">
+      {/* ==================== 齿轮设置弹窗（Portal + VisualViewport 对齐） ==================== */}
+      <RoomModalShell
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        title="单词混淆解析设置"
+        icon={<Settings className="h-4 w-4 text-blue-500" />}
+        roomBadge="GrammarConfusionRoom（易混词填空房）"
+        isLight={isLight}
+        footer={
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsOpen(false);
+                onOpenVoiceSettings();
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                isLight
+                  ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  : 'border-white/12 bg-white/5 text-slate-200 hover:bg-white/10'
+              }`}
+            >
+              <Volume2 className="h-3.5 w-3.5 text-cyan-400" />
+              调整发音与声源
+            </button>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(false)}
+              className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-500 transition cursor-pointer"
+            >
+              完成
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-2.5">
               {(
                 [
                   {
@@ -2173,112 +2229,21 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
                 </button>
               </div>
 
-              {/* 无操作弹窗暂停（学习模式生效；阅读/查看模式下置灰禁用并悬浮提示） */}
-              {(() => {
-                const isReadMode = mode === 'read';
-                return (
-                  <div
-                    title={isReadMode ? '阅读/查看模式下此功能不生效' : undefined}
-                    className={`rounded-xl border px-3.5 py-2.5 space-y-2 transition ${
-                      isReadMode
-                        ? isLight
-                          ? 'border-slate-100 bg-slate-100/80 text-slate-400'
-                          : 'border-white/5 bg-white/[0.02] text-slate-500'
-                        : isLight
-                          ? 'border-slate-100 bg-slate-50/80'
-                          : 'border-white/8 bg-white/[0.04]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <Clock
-                            className={`h-3.5 w-3.5 shrink-0 ${
-                              isReadMode ? 'text-slate-400' : 'text-amber-400'
-                            }`}
-                          />
-                          <span className="text-sm font-bold">无操作弹窗暂停</span>
-                          {isReadMode && (
-                            <span
-                              className="group/idletip relative inline-flex items-center"
-                              title="阅读/查看模式下此功能不生效"
-                            >
-                              <AlertCircle className="h-3.5 w-3.5 text-amber-400 cursor-help" />
-                              <span className="pointer-events-none absolute bottom-full left-0 z-40 mb-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity group-hover/idletip:opacity-100 border border-white/10">
-                                阅读/查看模式下此功能不生效
-                              </span>
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          超过设定时间无操作时弹出提示并暂停耗时统计
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        role="switch"
-                        disabled={isReadMode}
-                        aria-disabled={isReadMode}
-                        aria-checked={idleReminderEnabled}
-                        aria-label="无操作弹窗暂停"
-                        onClick={() => {
-                          if (isReadMode) return;
-                          lastActivityRef.current = Date.now();
-                          void onUpdateSettings({ idleReminderEnabled: !idleReminderEnabled });
-                        }}
-                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
-                          isReadMode
-                            ? 'opacity-45 cursor-not-allowed bg-slate-400/50'
-                            : idleReminderEnabled
-                              ? 'bg-blue-600 cursor-pointer'
-                              : isLight
-                                ? 'bg-slate-300 cursor-pointer'
-                                : 'bg-slate-700 cursor-pointer'
-                        }`}
-                      >
-                        <span
-                          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition ${
-                            idleReminderEnabled ? 'translate-x-6' : 'translate-x-1'
-                          }`}
-                        />
-                      </button>
-                    </div>
-
-                    {idleReminderEnabled && (
-                      <div
-                        className={`flex items-center justify-between gap-2 pt-1 ${
-                          isReadMode ? 'opacity-45 pointer-events-none' : ''
-                        }`}
-                      >
-                        <span className="text-[11px] text-slate-400">挂机超时：</span>
-                        <div className="flex items-center gap-1">
-                          {[1, 3, 5, 10, 15].map((min) => (
-                            <button
-                              key={min}
-                              type="button"
-                              disabled={isReadMode}
-                              onClick={() => {
-                                if (isReadMode) return;
-                                lastActivityRef.current = Date.now();
-                                void onUpdateSettings({ idleReminderMinutes: min });
-                              }}
-                              className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
-                                idleReminderMinutes === min
-                                  ? 'bg-blue-600 text-white'
-                                  : isLight
-                                    ? 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                                    : 'bg-white/8 text-slate-300 hover:bg-white/15'
-                              } ${isReadMode ? 'cursor-not-allowed' : 'cursor-pointer'}`}
-                            >
-                              {min}分
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
+              {/* 无操作弹窗暂停（复用共享控件；阅读/查看模式下置灰禁用并悬浮提示） */}
+              <IdlePauseSettingControl
+                enabled={idleReminderEnabled}
+                minutes={idleReminderMinutes}
+                isLight={isLight}
+                disabledInReadMode={mode === 'read'}
+                onToggle={(nextEnabled) => {
+                  lastActivityRef.current = Date.now();
+                  void onUpdateSettings({ idleReminderEnabled: nextEnabled });
+                }}
+                onChangeMinutes={(min) => {
+                  lastActivityRef.current = Date.now();
+                  void onUpdateSettings({ idleReminderMinutes: min });
+                }}
+              />
 
               {/* Stage Theme + Voice Quick Controls */}
               <div
@@ -2314,34 +2279,7 @@ export const GrammarConfusionRoom: React.FC<GrammarConfusionRoomProps> = ({
                 </div>
               </div>
             </div>
-
-            <div className="mt-5 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setSettingsOpen(false);
-                  onOpenVoiceSettings();
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
-                  isLight
-                    ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    : 'border-white/12 bg-white/5 text-slate-200 hover:bg-white/10'
-                }`}
-              >
-                <Volume2 className="h-3.5 w-3.5 text-cyan-400" />
-                调整发音与声源
-              </button>
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(false)}
-                className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-500 transition cursor-pointer"
-              >
-                完成
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </RoomModalShell>
       <IdleReminderModal
         open={idlePaused && mode === 'learn'}
         idleMinutes={idleReminderMinutes}

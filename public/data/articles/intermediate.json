@@ -1,0 +1,696 @@
+{
+  "courseId": "article-modern-intermediate",
+  "articles": [
+    {
+      "id": "int-1",
+      "orderIndex": 1,
+      "title": "Why Deep Focus Feels Harder Than Ever",
+      "titleCn": "为什么深度专注变得前所未有地困难",
+      "articleStyle": "passage",
+      "topicTag": "效率认知",
+      "wordCount": 222,
+      "summaryCn": "探讨频繁切换任务带来的「注意力残留」效应，并介绍如何通过分批处理消息与设定无打扰时段找回深度专注。",
+      "paragraphs": [
+        {
+          "id": "int-1-p1",
+          "sentences": [
+            {
+              "id": "int-1-s1",
+              "en": "Many knowledge workers finish a long day feeling completely exhausted, even though they barely moved from their chairs.",
+              "cn": "许多脑力工作者结束漫长的一天时感到精疲力竭，尽管他们几乎没离开过椅子。"
+            },
+            {
+              "id": "int-1-s2",
+              "en": "Often, the real culprit is not the difficulty of the work itself, but the constant switching between small tasks.",
+              "cn": "通常，真正的罪魁祸首并不是工作本身的难度，而是在无数琐碎任务间不停切换。"
+            },
+            {
+              "id": "int-1-s3",
+              "en": "Psychologists call this hidden cost 'attention residue'—part of your brain stays stuck on the previous message long after you return to your main project.",
+              "cn": "心理学家把这种隐性代价称为「注意力残留」——当你回到主任务很久以后，大脑仍有一部分停留在刚才那条消息上。"
+            }
+          ]
+        },
+        {
+          "id": "int-1-p2",
+          "sentences": [
+            {
+              "id": "int-1-s4",
+              "en": "Checking a chat app for thirty seconds might seem harmless, yet research suggests it can take fifteen to twenty minutes to recover full concentration.",
+              "cn": "花三十秒扫一眼聊天软件看似无害，但研究表明，大脑往往需要十五到二十分钟才能重新恢复完全专注。"
+            },
+            {
+              "id": "int-1-s5",
+              "en": "Over an eight-hour workday, just a dozen quick glances can slice your thinking into shallow fragments.",
+              "cn": "在八小时的工作日里，仅仅十几次随手一瞥，就能把你的思考切割得支离破碎。"
+            }
+          ]
+        },
+        {
+          "id": "int-1-p3",
+          "sentences": [
+            {
+              "id": "int-1-s6",
+              "en": "Protecting deep focus does not require moving to a cabin in the woods.",
+              "cn": "保护深度专注并不需要搬进森林里的小木屋。"
+            },
+            {
+              "id": "int-1-s7",
+              "en": "Simple boundaries work surprisingly well: silence non-urgent notifications, batch email replies into two set windows, and block ninety uninterrupted minutes each morning.",
+              "cn": "简单的边界就能带来惊人的效果：静音非紧急通知、把邮件回复集中到两个固定时段，并在每天上午留出九十分钟不被打扰的时间。"
+            },
+            {
+              "id": "int-1-s8",
+              "en": "When your mind is allowed to stay with one problem long enough, clarity returns almost naturally.",
+              "cn": "当大脑被允许在同一个问题上停留足够长的时间，思路清晰感几乎会自然回归。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "int-1-q1",
+          "type": "detail",
+          "question": "According to the article, what is often the real reason workers feel mentally exhausted?",
+          "options": ["Sitting in uncomfortable office chairs", "Frequently switching between small tasks", "Working too many weekend hours", "Lack of teamwork with colleagues"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-1-s2",
+          "explanationCn": "第二句指出真正的罪魁祸首不是工作难度，而是不断在小任务之间切换（constant switching between small tasks）。"
+        },
+        {
+          "id": "int-1-q2",
+          "type": "vocab",
+          "question": "What does 'attention residue' refer to in the passage?",
+          "options": ["Forgetting to reply to important messages", "Feeling sleepy after a heavy lunch", "Part of your mind remaining stuck on a previous task", "Saving unfinished work for the next week"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "int-1-s3",
+          "explanationCn": "第三句破折号后直接给出定义：大脑仍有一部分停留在上一条消息上。"
+        },
+        {
+          "id": "int-1-q3",
+          "type": "detail",
+          "question": "How long can it take to regain full focus after a brief thirty-second chat check?",
+          "options": ["About two minutes", "Five to ten minutes", "Fifteen to twenty minutes", "Nearly an hour"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "int-1-s4",
+          "explanationCn": "第四句提到需要十五到二十分钟（fifteen to twenty minutes）才能恢复完全专注。"
+        },
+        {
+          "id": "int-1-q4",
+          "type": "paraphrase",
+          "question": "What does 'batch email replies into two set windows' mean?",
+          "options": ["Delete old emails twice a day", "Answer emails together during two scheduled times", "Write longer emails to every colleague", "Ask someone else to answer your inbox"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-1-s7",
+          "explanationCn": "batch... into two set windows 意思是「把邮件回复集中安排在两个固定时间段一并处理」。"
+        },
+        {
+          "id": "int-1-q5",
+          "type": "main",
+          "question": "What is the author's overall message in the final paragraph?",
+          "options": ["Technology should be banned from modern offices", "Only remote workers can achieve deep concentration", "Practical daily boundaries are enough to restore deep focus", "Morning work is impossible without quiet cabins"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "int-1-s7",
+          "explanationCn": "末段强调不需要逃离现代社会，只要设定简单的日常边界就能有效恢复深度专注。"
+        }
+      ]
+    },
+    {
+      "id": "int-2",
+      "orderIndex": 2,
+      "title": "The Hidden Design Behind Cozy Coffee Shops",
+      "titleCn": "温馨咖啡馆背后的隐秘设计",
+      "articleStyle": "passage",
+      "topicTag": "空间文化",
+      "wordCount": 228,
+      "summaryCn": "揭秘独立咖啡馆如何运用暖光、木材纹理、背景白噪音和座位布局，打造让人既放松又能高效思考的「第三空间」。",
+      "paragraphs": [
+        {
+          "id": "int-2-p1",
+          "sentences": [
+            {
+              "id": "int-2-s1",
+              "en": "Have you ever noticed why you can read or write for two hours in a neighborhood café without feeling bored?",
+              "cn": "你有没有注意过，为什么在街区咖啡馆里读书或写作两小时也不会觉得无聊？"
+            },
+            {
+              "id": "int-2-s2",
+              "en": "Good café owners rarely leave that feeling to chance; almost every detail in the room is carefully planned.",
+              "cn": "优秀的咖啡馆店主很少把这种感觉交给运气；空间里的几乎每一处细节都是精心设计过的。"
+            }
+          ]
+        },
+        {
+          "id": "int-2-p2",
+          "sentences": [
+            {
+              "id": "int-2-s3",
+              "en": "Start with the soundscape: the gentle hiss of the espresso machine, soft indie music, and low conversations blend into moderate ambient noise.",
+              "cn": "先看声音环境：意式咖啡机轻柔的蒸汽声、舒缓的独立音乐和低声交谈交织成恰到好处的环境白噪音。"
+            },
+            {
+              "id": "int-2-s4",
+              "en": "Studies in consumer psychology have found that a moderate hum around seventy decibels often encourages creative thinking more than complete silence.",
+              "cn": "消费心理学研究发现，大约七十分贝的适度背景声，往往比彻底的死寂更能激发创造性思维。"
+            },
+            {
+              "id": "int-2-s5",
+              "en": "Lighting and materials matter just as much: warm amber bulbs and natural wood tables signal comfort, while large windows connect you with street life outside.",
+              "cn": "灯光和材质同样关键：暖琥珀色灯光和天然木桌传递舒适感，而大落地窗让你与窗外的街景保持联结。"
+            }
+          ]
+        },
+        {
+          "id": "int-2-p3",
+          "sentences": [
+            {
+              "id": "int-2-s6",
+              "en": "Seating layout also shapes how long guests stay.",
+              "cn": "座位布局同样会影响客人的停留时长。"
+            },
+            {
+              "id": "int-2-s7",
+              "en": "High stools near the bar invite quick visits, whereas cushioned corner benches quietly welcome laptops and long conversations.",
+              "cn": "吧台边的高脚凳适合短暂小坐，而带软垫的角落卡座则默许你打开笔记本电脑或畅聊一下午。"
+            },
+            {
+              "id": "int-2-s8",
+              "en": "Together, these subtle cues turn an ordinary drink shop into a welcoming 'third place' between home and work.",
+              "cn": "正是这些微妙的线索，把一间普通的饮品店变成了介于家与办公室之间的温暖「第三空间」。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "int-2-q1",
+          "type": "detail",
+          "question": "What level of ambient noise is mentioned as helpful for creative thinking?",
+          "options": ["Complete silence at zero decibels", "Moderate sound around seventy decibels", "Loud traffic noise above one hundred decibels", "Only classical piano music"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-2-s4",
+          "explanationCn": "第四句指出大约七十分贝的适度背景音（around seventy decibels）比彻底安静更利于创意思考。"
+        },
+        {
+          "id": "int-2-q2",
+          "type": "detail",
+          "question": "What role do large windows play in a café according to the passage?",
+          "options": ["They lower electricity costs", "They keep noise from escaping", "They connect guests with street life outside", "They make the tables look larger"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "int-2-s5",
+          "explanationCn": "第五句说明大窗户让室内的客人与窗外街景保持联结（connect you with street life outside）。"
+        },
+        {
+          "id": "int-2-q3",
+          "type": "detail",
+          "question": "Which type of seating is designed for quick visits?",
+          "options": ["Cushioned corner benches", "High stools near the bar", "Long wooden study tables", "Outdoor garden sofas"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-2-s7",
+          "explanationCn": "第七句明确对比：吧台边的高脚凳适合快进快出（High stools near the bar invite quick visits）。"
+        },
+        {
+          "id": "int-2-q4",
+          "type": "vocab",
+          "question": "What does 'subtle cues' most closely mean in the last sentence?",
+          "options": ["Expensive coffee beans", "Gentle, indirect signals", "Strict house rules", "Bright neon signs"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-2-s8",
+          "explanationCn": "subtle cues 指「微妙、不着痕迹的环境提示信号」，对应前文的声音、灯光与座位设计。"
+        },
+        {
+          "id": "int-2-q5",
+          "type": "main",
+          "question": "What is the main topic of this article?",
+          "options": ["How to open a profitable coffee franchise", "Why coffee tastes better in small shops", "How intentional design makes cafés comfortable spaces to stay", "Why offices should replace desks with bar stools"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "int-2-s2",
+          "explanationCn": "全文围绕咖啡馆如何通过声音、光线、材质与座位等有意设计，打造舒适宜人的停留空间。"
+        }
+      ]
+    },
+    {
+      "id": "int-3",
+      "orderIndex": 3,
+      "title": "How Remote Teams Protect Quiet Hours",
+      "titleCn": "远程团队如何守护安静工作时段",
+      "articleStyle": "passage",
+      "topicTag": "职场协作",
+      "wordCount": 225,
+      "summaryCn": "介绍分布式团队在告别面对面办公后如何避免陷入无休止的线上会议，通过异步文档与核心重叠时段提升协作质量。",
+      "paragraphs": [
+        {
+          "id": "int-3-p1",
+          "sentences": [
+            {
+              "id": "int-3-s1",
+              "en": "When companies first shifted to remote work, many managers worried that teammates would lose touch.",
+              "cn": "当企业刚开始转向远程办公时，许多管理者担心团队成员会彼此失联。"
+            },
+            {
+              "id": "int-3-s2",
+              "en": "In response, they filled calendars with daily check-ins, quick syncs, and spontaneous video calls.",
+              "cn": "作为应对，他们把日程表塞满了每日同步会、快速对齐会和临时发起的视频通话。"
+            },
+            {
+              "id": "int-3-s3",
+              "en": "Soon, however, teams discovered an unexpected problem: everyone felt constantly connected, yet nobody had time to actually build anything.",
+              "cn": "然而很快，团队发现了一个意料之外的问题：所有人时刻在线，却没人有时间真正推进产出。"
+            }
+          ]
+        },
+        {
+          "id": "int-3-p2",
+          "sentences": [
+            {
+              "id": "int-3-s4",
+              "en": "High-performing remote teams now solve this by treating asynchronous writing as their default tool.",
+              "cn": "如今高绩效的远程团队把异步书面沟通作为默认协作方式来解决这个问题。"
+            },
+            {
+              "id": "int-3-s5",
+              "en": "Instead of calling six people into a thirty-minute meeting for a status update, a project lead posts a crisp five-bullet summary that teammates can read whenever it fits their schedule.",
+              "cn": "项目负责人不再为了同步进度把六个人拉进半小时会议，而是发布一份精炼的五点摘要，让大家在合适的时候自行查阅。"
+            },
+            {
+              "id": "int-3-s6",
+              "en": "Live calls are saved for complex debates, creative brainstorming, or sensitive feedback where tone truly matters.",
+              "cn": "实时通话则留给复杂争论、创意头脑风暴，或者语气至关重要的敏感反馈。"
+            }
+          ]
+        },
+        {
+          "id": "int-3-p3",
+          "sentences": [
+            {
+              "id": "int-3-s7",
+              "en": "Many teams also establish 'no-meeting Wednesdays' and clear overlap hours across time zones.",
+              "cn": "许多团队还设立了「周三无会日」以及跨时区的明确重叠协作时段。"
+            },
+            {
+              "id": "int-3-s8",
+              "en": "When communication becomes more deliberate, both collaboration and individual output grow stronger.",
+              "cn": "当沟通变得更加审慎有度时，团队协作与个人产出反而会双双增强。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "int-3-q1",
+          "type": "detail",
+          "question": "Why did managers initially schedule so many video calls for remote teams?",
+          "options": ["To test new video software", "Because they worried teammates would lose touch", "Because employees asked for more meetings", "To replace written email completely"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-3-s1",
+          "explanationCn": "第 1–2 句指出管理者最初是担心成员失联（worried that teammates would lose touch），才把日程塞满会议。"
+        },
+        {
+          "id": "int-3-q2",
+          "type": "detail",
+          "question": "How do high-performing remote teams handle routine status updates now?",
+          "options": ["Through short daily phone calls", "By posting a brief written summary asynchronously", "By holding one long meeting every Friday", "By skipping status updates altogether"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-3-s5",
+          "explanationCn": "第五句提到负责人改为发布精炼的五点书面摘要（a crisp five-bullet summary），供成员异步阅读。"
+        },
+        {
+          "id": "int-3-q3",
+          "type": "detail",
+          "question": "For which situation are live video calls still preferred?",
+          "options": ["Simple progress checklists", "Sharing weekly calendar links", "Sensitive feedback where tone matters", "Announcing public holidays"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "int-3-s6",
+          "explanationCn": "第六句明确指出实时通话应留给复杂讨论、头脑风暴或看重语气的敏感反馈。"
+        },
+        {
+          "id": "int-3-q4",
+          "type": "vocab",
+          "question": "What does 'deliberate' mean in the last sentence?",
+          "options": ["Rushed and accidental", "Intentional and carefully thought out", "Secret and private", "Frequent and noisy"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-3-s8",
+          "explanationCn": "deliberate 意为「审慎的、有意识经过深思熟虑的」。"
+        },
+        {
+          "id": "int-3-q5",
+          "type": "inference",
+          "question": "What can be inferred from the passage about being 'constantly connected'?",
+          "options": ["It guarantees faster software delivery", "It can actually harm deep productive work", "It works best across distant time zones", "It eliminates the need for project leads"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-3-s3",
+          "explanationCn": "第三句指出时刻在线反而导致没人有时间真正产出，说明过度即时连接会损害深度工作。"
+        }
+      ]
+    },
+    {
+      "id": "int-4",
+      "orderIndex": 4,
+      "title": "The Quiet Return of Slow Travel",
+      "titleCn": "慢旅行的悄然回归",
+      "articleStyle": "passage",
+      "topicTag": "生活方式",
+      "wordCount": 224,
+      "summaryCn": "对比「特种兵打卡式旅游」与「慢旅行」，探讨为什么越来越多旅行者宁愿在一个小镇住上一周也不再一天跑五个景点。",
+      "paragraphs": [
+        {
+          "id": "int-4-p1",
+          "sentences": [
+            {
+              "id": "int-4-s1",
+              "en": "For years, taking a vacation often meant squeezing five cities and twenty famous landmarks into a single week.",
+              "cn": "多年来，度假往往意味着在一周内硬塞进五座城市和二十个著名地标。"
+            },
+            {
+              "id": "int-4-s2",
+              "en": "Travelers returned home with hundreds of impressive photos, yet many joked that they needed another holiday just to recover from the first one.",
+              "cn": "旅行者带着几百张亮眼照片回家，许多人却打趣说自己还需要再放一次假，好从这趟旅行中缓过来。"
+            }
+          ]
+        },
+        {
+          "id": "int-4-p2",
+          "sentences": [
+            {
+              "id": "int-4-s3",
+              "en": "Recently, however, a quieter approach known as 'slow travel' has been gaining popularity among both young professionals and families.",
+              "cn": "不过近来，一种被称为「慢旅行」的安静方式正在年轻职场人和家庭群体中悄然走红。"
+            },
+            {
+              "id": "int-4-s4",
+              "en": "Instead of racing through a checklist, slow travelers choose one neighborhood or small town and stay long enough to learn its daily rhythm.",
+              "cn": "慢旅行者不再急着刷完打卡清单，而是选定一个街区或小镇，住到足以熟悉它的日常节律。"
+            },
+            {
+              "id": "int-4-s5",
+              "en": "They shop at the local morning market, ride regional trains rather than short-haul flights, and leave whole afternoons completely unscheduled.",
+              "cn": "他们去当地早市买菜，坐城际火车替代短途航班，并把整片下午留成完全不排行程的空白。"
+            }
+          ]
+        },
+        {
+          "id": "int-4-p3",
+          "sentences": [
+            {
+              "id": "int-4-s6",
+              "en": "Surprisingly, seeing fewer places often creates richer memories.",
+              "cn": "令人意外的是，去的地方少了，留下的记忆反而更丰满。"
+            },
+            {
+              "id": "int-4-s7",
+              "en": "When you visit the same noodle stall twice, the cook remembers your face; when you wander without a map, ordinary corners turn into personal discoveries.",
+              "cn": "当你光顾同一家面摊两次，老板就会记住你的脸；当你不看地图随意漫步，寻常街角也会变成专属于你的发现。"
+            },
+            {
+              "id": "int-4-s8",
+              "en": "Slow travel reminds us that a journey is meant to be experienced, not merely collected.",
+              "cn": "慢旅行提醒我们，旅程本该用来体验，而不只是用来收集打卡记录。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "int-4-q1",
+          "type": "detail",
+          "question": "Why did fast-paced travelers joke about needing another holiday?",
+          "options": ["They forgot to take photos", "Their packed schedule left them exhausted", "They lost their luggage during flights", "Hotels were too quiet"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-4-s2",
+          "explanationCn": "第 1–2 句指出一周赶五城二十景导致疲惫不堪，需要再放一次假来恢复体力。"
+        },
+        {
+          "id": "int-4-q2",
+          "type": "detail",
+          "question": "Which transportation choice is associated with slow travel in the article?",
+          "options": ["Short-haul flights", "Private helicopters", "Regional trains", "Overnight cruise ships"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "int-4-s5",
+          "explanationCn": "第五句提到慢旅行者乘坐城际/区域火车来替代短途航班（ride regional trains rather than short-haul flights）。"
+        },
+        {
+          "id": "int-4-q3",
+          "type": "detail",
+          "question": "What happens when a traveler visits the same local noodle stall more than once?",
+          "options": ["The meal becomes free", "The cook starts to recognize them", "The menu changes every day", "They skip visiting museums"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-4-s7",
+          "explanationCn": "第七句举了生动的例子：去同一家面摊两次，厨师/老板就会记住你的脸（remembers your face）。"
+        },
+        {
+          "id": "int-4-q4",
+          "type": "paraphrase",
+          "question": "What does 'leave whole afternoons completely unscheduled' mean?",
+          "options": ["Sleep in the hotel all afternoon", "Keep entire afternoons free without fixed plans", "Cancel restaurant bookings at the last minute", "Work remotely every afternoon"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-4-s5",
+          "explanationCn": "completely unscheduled 指「完全不安排固定行程、留出自由空白时间」。"
+        },
+        {
+          "id": "int-4-q5",
+          "type": "main",
+          "question": "What is the central contrast in the last sentence of the passage?",
+          "options": ["Traveling alone versus traveling with family", "Experiencing a place deeply versus merely collecting sights", "Summer vacations versus winter breaks", "Budget hostels versus luxury resorts"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-4-s8",
+          "explanationCn": "末句点睛：旅程应当被亲身体验（experienced），而不只是走马观花地收集（collected）。"
+        }
+      ]
+    },
+    {
+      "id": "int-5",
+      "orderIndex": 5,
+      "title": "Learning to Say No Without Guilt",
+      "titleCn": "学会毫无负罪感地说「不」",
+      "articleStyle": "passage",
+      "topicTag": "沟通成长",
+      "wordCount": 226,
+      "summaryCn": "分析过度答应他人请求如何消耗精力并损害信任，并给出三个既礼貌又清晰的拒绝沟通公式。",
+      "paragraphs": [
+        {
+          "id": "int-5-p1",
+          "sentences": [
+            {
+              "id": "int-5-s1",
+              "en": "Saying yes feels easy in the moment because it avoids awkwardness and makes us look helpful.",
+              "cn": "当下顺口答应很容易，因为这能避免尴尬，还能让我们显得很乐于助人。"
+            },
+            {
+              "id": "int-5-s2",
+              "en": "Yet every automatic yes quietly borrows time from our existing commitments, our sleep, or the people we care about most.",
+              "cn": "然而，每一次下意识的答应，都在悄悄透支我们已有承诺、睡眠或陪伴挚爱之人的时间。"
+            },
+            {
+              "id": "int-5-s3",
+              "en": "Worse still, overpromising often leads to rushed work and last-minute cancellations, which damage trust far more than an honest refusal ever would.",
+              "cn": "更糟的是，过度承诺往往导致草草交差和临时爽约，这比一开始坦诚拒绝要伤信任得多。"
+            }
+          ]
+        },
+        {
+          "id": "int-5-p2",
+          "sentences": [
+            {
+              "id": "int-5-s4",
+              "en": "Communication coaches recommend keeping a polite refusal brief, clear, and free of long excuses.",
+              "cn": "沟通教练建议，礼貌的拒绝应当简短、明确，且不要堆砌冗长的借口。"
+            },
+            {
+              "id": "int-5-s5",
+              "en": "When we invent elaborate stories to justify saying no, we invite negotiation and leave the other person confused.",
+              "cn": "一旦我们编造复杂的理由来为拒绝辩解，反而容易引来对方讨价还价，也让彼此陷入困惑。"
+            },
+            {
+              "id": "int-5-s6",
+              "en": "A warm sentence like 'Thanks for thinking of me, but my plate is completely full this week' respects both sides.",
+              "cn": "一句温和的话，比如「谢谢你想到我，但我这周日程实在排满了」，既尊重了对方，也守住了自己。"
+            }
+          ]
+        },
+        {
+          "id": "int-5-p3",
+          "sentences": [
+            {
+              "id": "int-5-s7",
+              "en": "Whenever possible, you can also offer a realistic alternative—such as sharing a helpful link or suggesting a later date.",
+              "cn": "在力所能及的情况下，你还可以提供一个切实可行的替代方案——比如发一个有用的资料链接，或另约时间。"
+            },
+            {
+              "id": "int-5-s8",
+              "en": "Setting healthy limits is not selfish; it is what allows your future yes to truly mean something.",
+              "cn": "设立健康界限并非自私；恰恰是它，让你未来每一次说「好」都真正掷地有声。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "int-5-q1",
+          "type": "detail",
+          "question": "Why does overpromising harm trust more than an honest refusal?",
+          "options": ["It sounds rude immediately", "It often results in rushed work or last-minute cancellations", "It forces coworkers to work longer hours", "It makes people think you are lazy"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-5-s3",
+          "explanationCn": "第三句指出过度承诺会导致仓促交差和临时取消，对信任的伤害远大于坦诚拒绝。"
+        },
+        {
+          "id": "int-5-q2",
+          "type": "detail",
+          "question": "What problem arises when people give long, complex excuses for saying no?",
+          "options": ["Others may try to negotiate and feel confused", "It saves everyone's time", "It guarantees a second invitation", "People respect you more"],
+          "answerIndex": 0,
+          "evidenceSentenceId": "int-5-s5",
+          "explanationCn": "第五句提到编造冗长借口会引来讨价还价（invite negotiation）并让对方感到困惑。"
+        },
+        {
+          "id": "int-5-q3",
+          "type": "vocab",
+          "question": "What does the idiom 'my plate is completely full' mean?",
+          "options": ["I just finished eating a big meal", "I already have too many tasks to handle", "I need to wash the dishes", "I am ready to accept new work"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-5-s6",
+          "explanationCn": "have a full plate 是职场高频地道习语，指「手头事情已经排满、忙不过来了」。"
+        },
+        {
+          "id": "int-5-q4",
+          "type": "detail",
+          "question": "What helpful step can you add when declining a request?",
+          "options": ["Ignore the message for several days", "Offer a realistic alternative like a resource or later date", "Blame your manager for the schedule", "Promise to do it next morning anyway"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-5-s7",
+          "explanationCn": "第七句建议在可能时给出实际替代方案（如分享链接或另约日期）。"
+        },
+        {
+          "id": "int-5-q5",
+          "type": "main",
+          "question": "What is the key idea of the final sentence?",
+          "options": ["You should refuse most requests from friends", "Clear boundaries make your actual commitments reliable and meaningful", "Being helpful is always a waste of energy", "Saying no is only appropriate in business settings"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-5-s8",
+          "explanationCn": "末句强调：守住界限不是自私，而是为了让你真正答应的事情更有分量和兑现力。"
+        }
+      ]
+    },
+    {
+      "id": "int-6",
+      "orderIndex": 6,
+      "title": "Podcast Clip: Building Habits That Actually Stick",
+      "titleCn": "播客对谈：如何养成真正能坚持的习惯（双人对话）",
+      "articleStyle": "dialogue",
+      "topicTag": "播客访谈",
+      "wordCount": 236,
+      "summaryCn": "播客主持人 Claire 与行为设计研究员 Owen 的访谈片段，讨论为什么大多数新年计划在二月就夭折，以及「缩小起步门槛」和「环境触发器」的实战策略。",
+      "speakers": [
+        { "name": "Claire", "roleCn": "播客主持人", "gender": "female", "accent": "us" },
+        { "name": "Owen", "roleCn": "行为研究员", "gender": "male", "accent": "uk" }
+      ],
+      "paragraphs": [
+        {
+          "id": "int-6-p1",
+          "sentences": [
+            {
+              "id": "int-6-s1",
+              "speaker": "Claire",
+              "en": "Welcome back to Everyday Mind. Owen, why do so many well-meaning goals—like reading an hour a day—quietly fade out by February?",
+              "cn": "欢迎回到《日常思维》。Owen，为什么很多出发点很好的目标——比如每天读一小时书——到了二月就悄无声息地放弃了？"
+            },
+            {
+              "id": "int-6-s2",
+              "speaker": "Owen",
+              "en": "Great question, Claire. Most people design their habits for their highest-energy days instead of their tired, messy Tuesdays.",
+              "cn": "问得很好，Claire。大多数人是按自己精力最充沛的状态去设计习惯的，而不是按疲惫凌乱的周二去设计。"
+            },
+            {
+              "id": "int-6-s3",
+              "speaker": "Claire",
+              "en": "Oh, that sounds painfully familiar! So the target itself is too big to survive a rough week?",
+              "cn": "天哪，这听起来太扎心太熟悉了！所以是目标设得太大，撑不过忙碌的一周？"
+            }
+          ]
+        },
+        {
+          "id": "int-6-p2",
+          "sentences": [
+            {
+              "id": "int-6-s4",
+              "speaker": "Owen",
+              "en": "Exactly. When you miss two days in a row, guilt kicks in and you quit altogether. Instead, shrink the starter version until it feels almost ridiculously easy—like reading just two pages.",
+              "cn": "没错。一旦连续断签两天，内疚感袭来，人就会干脆全盘放弃。相反，应该把起步版本缩小到几乎轻松得可笑的程度——比如只读两页。"
+            },
+            {
+              "id": "int-6-s5",
+              "speaker": "Claire",
+              "en": "Wait, can two pages really make a difference in the long run?",
+              "cn": "等等，从长远看，只读两页真的有用吗？"
+            },
+            {
+              "id": "int-6-s6",
+              "speaker": "Owen",
+              "en": "The secret is that starting is the hardest friction point. Once you open the book after dinner, you will often keep reading for twenty minutes—and even on exhausted nights, two pages keeps the identity alive.",
+              "cn": "秘诀在于「开始」才是阻力最大的关卡。晚饭后只要翻开书，你常常会顺势读上二十分钟——而即便在筋疲力尽的夜晚，读完两页也能守住你作为阅读者的身份感。"
+            },
+            {
+              "id": "int-6-s7",
+              "speaker": "Claire",
+              "en": "And I suppose leaving the book right on your pillow makes starting even easier?",
+              "cn": "而且我想，把书直接放在枕头上，会让翻开书变得更顺手吧？"
+            },
+            {
+              "id": "int-6-s8",
+              "speaker": "Owen",
+              "en": "Spot on! Make the good cue visible and put your phone charger in another room. Environment beats willpower almost every time.",
+              "cn": "说得太准了！把好习惯的触发线索摆在眼前，把手机充电器放到另一个房间。环境几乎每次都能赢过意志力。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "int-6-q1",
+          "type": "detail",
+          "question": "According to Owen, what is the main mistake people make when designing new habits?",
+          "options": ["They copy goals from coworkers", "They plan for peak-energy days instead of tired days", "They start habits in winter instead of spring", "They track habits with paper calendars"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-6-s2",
+          "explanationCn": "第二句 Owen 指出，人们总是按精力巅峰状态而不是疲惫的日常去设计习惯。"
+        },
+        {
+          "id": "int-6-q2",
+          "type": "detail",
+          "question": "What starter reading target does Owen recommend instead of one full hour?",
+          "options": ["Reading for thirty minutes", "Reading just two pages", "Listening to one chapter", "Finishing a book every weekend"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-6-s4",
+          "explanationCn": "第四句 Owen 建议把起步版本缩小到只读两页（reading just two pages）。"
+        },
+        {
+          "id": "int-6-q3",
+          "type": "detail",
+          "question": "Why does Owen say two pages still matters even on exhausting nights?",
+          "options": ["Because books are usually very short", "Because it keeps the habit identity alive", "Because reading helps people wake up early", "Because two pages takes twenty minutes"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-6-s6",
+          "explanationCn": "第六句说明即便精疲力竭，完成两页也能维持「我是个阅读者」的身份连续性（keeps the identity alive）。"
+        },
+        {
+          "id": "int-6-q4",
+          "type": "vocab",
+          "question": "What does Owen mean when he responds 'Spot on!'?",
+          "options": ["Not quite right", "Exactly right", "Let's change the topic", "That is too difficult"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-6-s8",
+          "explanationCn": "Spot on! 是地道英式/日常口语，表示「完全正确、正中靶心」。"
+        },
+        {
+          "id": "int-6-q5",
+          "type": "inference",
+          "question": "Which practical tip best matches Owen's closing advice?",
+          "options": ["Rely strictly on stronger self-discipline", "Place visual reminders of good habits where you see them and remove distractions", "Force yourself to double missed days", "Set ten ambitious resolutions at once"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "int-6-s8",
+          "explanationCn": "末句总结「环境几乎总能胜过意志力」，因此让好习惯线索可见、移除干扰物是最契合的做法。"
+        }
+      ]
+    }
+  ]
+}

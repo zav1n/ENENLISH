@@ -4,7 +4,6 @@ import {
   BookOpen,
   Compass,
   FileText,
-  GraduationCap,
   Home,
   Settings,
   X,
@@ -27,7 +26,6 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.ReactNode }> = [
   { id: 'market', label: '课程市场', icon: <Compass className="h-[18px] w-[18px]" /> },
   { id: 'mistakes', label: '错题本', icon: <BookMarked className="h-[18px] w-[18px]" /> },
   { id: 'vocab', label: '背单词', icon: <FileText className="h-[18px] w-[18px]" /> },
-  { id: 'grammar', label: '语法', icon: <GraduationCap className="h-[18px] w-[18px]" /> },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -39,7 +37,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
 }) => {
   const navContent = (
-    <div className="flex h-full w-[224px] shrink-0 flex-col border-r border-slate-200/80 bg-white px-3.5 py-5">
+    <div className="app-sidebar flex h-full w-[224px] shrink-0 flex-col border-r border-slate-200/80 bg-white px-3.5 py-5">
       {mobileOpen && onCloseMobile && (
         <div className="mb-3 flex items-center justify-between px-2 md:hidden">
           <span className="text-sm font-bold text-slate-800">导航菜单</span>
@@ -52,7 +50,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       )}
 
-      {/* Main Nav (Clean 6 learning modules) */}
+      {/* Main Nav (Clean 5 learning modules) */}
       <nav className="flex-1 space-y-1">
         {NAV_ITEMS.map((item) => {
           const active = activeTab === item.id;

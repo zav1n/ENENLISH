@@ -2,8 +2,6 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { SPOKEN_PHRASES_PART_1 } from './spoken-phrases-part1.mjs';
-import { SPOKEN_PHRASES_PART_2 } from './spoken-phrases-part2.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT_DIR = path.join(ROOT, 'public', 'wordbooks');
@@ -457,54 +455,7 @@ async function main() {
     console.log(`   ✓ ${b.title}: ${b.words.length} words (${filename})`);
   }
 
-  console.log('4) Validating & building 地道口语与聊天短语 500 组...');
-  const allRawPhrases = [...SPOKEN_PHRASES_PART_1, ...SPOKEN_PHRASES_PART_2];
-  const phraseSeen = new Set();
-  const dupes = [];
-  const phrases500 = [];
-
-  for (const row of allRawPhrases) {
-    const [w, tag, cn, en, exEn, exCn, tip] = row;
-    const key = w.trim().toLowerCase();
-    if (phraseSeen.has(key)) {
-      dupes.push(w);
-      continue;
-    }
-    phraseSeen.add(key);
-    phrases500.push({
-      w: w.trim(),
-      pos: `短语 · ${tag}`,
-      cn: cn.trim(),
-      tr: [{ p: tag, cn: cn.trim(), en: en.trim() }],
-      ex: [[exEn.trim(), exCn.trim()]],
-      mem: tip.trim(),
-      band: tag,
-    });
-  }
-
-  if (dupes.length > 0) {
-    console.error('DUPLICATE PHRASES FOUND:', dupes);
-    process.exit(1);
-  }
-  console.log(`   ✓ Spoken phrases unique count: ${phrases500.length}`);
-  if (phrases500.length !== 500) {
-    console.error(`Expected exactly 500 phrases, got ${phrases500.length}`);
-    process.exit(1);
-  }
-
-  fs.writeFileSync(path.join(OUT_DIR, 'spoken-phrases-500.json'), JSON.stringify(phrases500));
-  catalog.push({
-    id: 'spoken-phrases-500',
-    title: '地道口语与聊天短语 500 组',
-    shortLabel: 'PHRASES',
-    subLabel: '口语 500 组',
-    category: '地道口语短语',
-    description: '精选 500 组母语者日常对话、职场协作、发消息与社交必备地道短语（如 get back to you / not quite sure / make sense）。',
-    wordCount: phrases500.length,
-    file: '/wordbooks/spoken-phrases-500.json',
-    coverTheme: 'orange',
-  });
-
+  // Note: 地道口语与聊天短语 500 组 has been migrated to Course Market as sentence course `course-spoken-phrases-500`.
   fs.writeFileSync(path.join(OUT_DIR, 'catalog.json'), JSON.stringify(catalog, null, 2));
 
   // Report total size

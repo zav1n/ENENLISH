@@ -1,0 +1,635 @@
+{
+  "courseId": "chat-daily-beginner",
+  "chapters": [
+    {
+      "id": "daily-ch-1",
+      "orderIndex": 1,
+      "title": "What Did You Do Today?",
+      "titleCn": "今天做了什么",
+      "topicTag": "日常分享",
+      "scenarioDesc": "晚饭后和熟悉的朋友在聊天软件里互相问候，随便聊聊今天发生了什么、忙不忙以及今晚打算怎么放松。",
+      "partnerName": "Emma",
+      "partnerRole": "你的海外好友，性格亲切爱聊日常",
+      "phrases": [
+        {
+          "phrase": "pretty busy",
+          "meaningCn": "挺忙的",
+          "matchPatterns": [
+            "pretty busy",
+            "quite busy",
+            "really busy"
+          ]
+        },
+        {
+          "phrase": "grab a bite",
+          "meaningCn": "随便吃点东西",
+          "matchPatterns": [
+            "grab a bite",
+            "grabbed a bite",
+            "grab something to eat"
+          ]
+        },
+        {
+          "phrase": "wind down",
+          "meaningCn": "放松一下，卸下疲惫",
+          "matchPatterns": [
+            "wind down",
+            "winding down",
+            "unwind"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "Hey! How was your day? What did you get up to today?",
+        "cn": "嗨！你今天过得怎么样？今天都做了些什么呀？",
+        "hint": {
+          "tipCn": "聊聊今天整体忙不忙，或者做了一件具体的事（上班、学习、出门等）",
+          "starterHint": "Today was pretty busy, I spent most of the day...",
+          "keyPhrases": [
+            "pretty busy",
+            "work on",
+            "go out for",
+            "stay home"
+          ],
+          "referenceAnswer": "Today was pretty busy! I worked on a project all afternoon and then grabbed a bite near my place.",
+          "sampleCn": "今天挺忙的！我整个下午都在做一个项目，后来在家附近随便吃了点东西。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Sounds like a full day! Did you have time to grab a nice lunch or take a little break?",
+          "cn": "听起来挺充实的一天！你有空好好吃顿午饭或者稍微歇一下吗？",
+          "hint": {
+            "tipCn": "说说中午吃了什么，或者有没有抽空喝咖啡、散步休息",
+            "starterHint": "Yeah, I took a short break and...",
+            "keyPhrases": [
+              "grab a bite",
+              "take a break",
+              "order takeout",
+              "a cup of coffee"
+            ],
+            "referenceAnswer": "Yeah, I managed to grab a quick bite with a friend and had an iced coffee to wake up.",
+            "sampleCn": "嗯，我抽空和朋友快手吃了顿饭，还喝了杯冰咖啡提提神。"
+          }
+        },
+        {
+          "en": "Nice! So what's your plan for tonight? Are you going to wind down early?",
+          "cn": "不错呀！那你今晚有什么安排？打算早点放松休息吗？",
+          "hint": {
+            "tipCn": "说说晚上想做什么，比如洗个澡、看剧、听歌或早睡",
+            "starterHint": "Tonight I just want to wind down and...",
+            "keyPhrases": [
+              "wind down",
+              "take a hot shower",
+              "watch a show",
+              "go to bed early"
+            ],
+            "referenceAnswer": "Tonight I just want to wind down, watch a couple of episodes, and go to bed early.",
+            "sampleCn": "今晚我就想好好放松一下，看两集剧，然后早点睡觉。"
+          }
+        },
+        {
+          "en": "That sounds super cozy. By the way, is tomorrow going to be lighter for you?",
+          "cn": "听起来超舒服的。对了，你明天会轻松一点吗？",
+          "hint": {
+            "tipCn": "聊聊明天的安排，也可以顺便反问对方今天过得怎么样",
+            "starterHint": "Hopefully yes! Tomorrow I only need to...",
+            "keyPhrases": [
+              "lighter schedule",
+              "hopefully",
+              "how about you",
+              "catch up on"
+            ],
+            "referenceAnswer": "Hopefully yes! Tomorrow looks much lighter. How about you—did you have a good day?",
+            "sampleCn": "希望如此吧！明天安排轻松多了。你呢——今天过得怎么样？"
+          }
+        }
+      ]
+    },
+    {
+      "id": "daily-ch-2",
+      "orderIndex": 2,
+      "title": "Weekend Plans & Rest",
+      "titleCn": "周末怎么过",
+      "topicTag": "周末生活",
+      "scenarioDesc": "周五下午和朋友闲聊周末安排，说说平时周末喜欢宅家还是出门走走。",
+      "partnerName": "Liam",
+      "partnerRole": "热爱户外也爱宅家追剧的朋友",
+      "phrases": [
+        {
+          "phrase": "sleep in",
+          "meaningCn": "睡个懒觉",
+          "matchPatterns": [
+            "sleep in",
+            "sleeping in",
+            "slept in"
+          ]
+        },
+        {
+          "phrase": "hang out",
+          "meaningCn": "出去玩，和朋友聚聚",
+          "matchPatterns": [
+            "hang out",
+            "hanging out",
+            "hung out"
+          ]
+        },
+        {
+          "phrase": "catch up on",
+          "meaningCn": "补上（睡眠/剧集/家务等）",
+          "matchPatterns": [
+            "catch up on",
+            "catching up on",
+            "caught up on"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "Finally Friday! What do you usually do on weekends?",
+        "cn": "终于周五啦！你周末一般都干嘛呀？",
+        "hint": {
+          "tipCn": "我一般在家休息，或者约朋友出门逛逛",
+          "starterHint": "I usually stay at home and...",
+          "keyPhrases": [
+            "sleep in",
+            "rest at home",
+            "hang out with friends",
+            "on weekends"
+          ],
+          "referenceAnswer": "I usually sleep in on Saturday morning and just rest at home, or hang out with friends in the afternoon.",
+          "sampleCn": "我周六早上一般会睡个懒觉在家休息，或者下午约朋友出去玩。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Oh I love a slow weekend too. Do you have any special plans for this Saturday?",
+          "cn": "我也超爱慢节奏的周末。这周六你有什么特别安排吗？",
+          "hint": {
+            "tipCn": "说说这个周六打算去哪，或者就想彻底放空补觉",
+            "starterHint": "Nothing big yet, I might...",
+            "keyPhrases": [
+              "nothing big",
+              "catch up on sleep",
+              "go for a walk",
+              "clean up"
+            ],
+            "referenceAnswer": "Nothing too big. I want to catch up on some sleep and maybe go for a walk in the park.",
+            "sampleCn": "没什么大计划。我想补补觉，顺便去公园散散步。"
+          }
+        },
+        {
+          "en": "Sounds relaxing! If the weather is nice, do you prefer staying indoors or going outside?",
+          "cn": "听起来很惬意！如果天气不错，你更喜欢待在室内还是出去转转？",
+          "hint": {
+            "tipCn": "表达自己对好天气的偏好，比如去公园、逛咖啡馆，或者还是偏爱宅家",
+            "starterHint": "If it's sunny, I definitely prefer...",
+            "keyPhrases": [
+              "sunny weather",
+              "get some fresh air",
+              "stay indoors",
+              "coffee shop"
+            ],
+            "referenceAnswer": "If it's sunny, I like getting some fresh air and finding a cozy coffee shop to sit for an hour.",
+            "sampleCn": "如果出太阳，我喜欢出去透透气，找一家舒服的咖啡店坐上一小时。"
+          }
+        },
+        {
+          "en": "Great choice! Do you ever get that Sunday night feeling before Monday starts?",
+          "cn": "很棒的选择！你周日晚上会有快要上班那种小焦虑吗？",
+          "hint": {
+            "tipCn": "说说周日晚上一般怎么收心，比如准备衣服、早睡或看部轻松的电影",
+            "starterHint": "Sometimes, yeah! To feel better on Sunday night, I...",
+            "keyPhrases": [
+              "get ready for",
+              "a little stressed",
+              "light movie",
+              "early night"
+            ],
+            "referenceAnswer": "Sometimes, yeah! I usually prepare my things early and watch a light comedy to relax.",
+            "sampleCn": "有时候会呢！我一般会早点把东西准备好，再看部轻松的喜剧放松一下。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "daily-ch-3",
+      "orderIndex": 3,
+      "title": "Coffee & Food Chat",
+      "titleCn": "咖啡与美食分享",
+      "topicTag": "饮食日常",
+      "scenarioDesc": "和吃货朋友聊聊最近发现的好吃餐厅、咖啡饮品以及平时自己做饭还是点外卖。",
+      "partnerName": "Chloe",
+      "partnerRole": "爱探店也爱喝拿铁的吃货朋友",
+      "phrases": [
+        {
+          "phrase": "eat out",
+          "meaningCn": "出去下馆子",
+          "matchPatterns": [
+            "eat out",
+            "eating out",
+            "ate out"
+          ]
+        },
+        {
+          "phrase": "comfort food",
+          "meaningCn": "治愈系美食",
+          "matchPatterns": [
+            "comfort food",
+            "favorite food"
+          ]
+        },
+        {
+          "phrase": "worth a try",
+          "meaningCn": "值得一试",
+          "matchPatterns": [
+            "worth a try",
+            "worth trying"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "I just tried a new iced latte place near my office and it was amazing! Are you more of a coffee person or a tea person?",
+        "cn": "我刚试了公司附近一家新的冰拿铁，超好喝！你是咖啡派还是茶派呀？",
+        "hint": {
+          "tipCn": "说说自己更爱喝咖啡、茶还是奶茶，或者每天什么时候喝",
+          "starterHint": "I'm definitely more of a...",
+          "keyPhrases": [
+            "coffee person",
+            "tea person",
+            "milk tea",
+            "every morning"
+          ],
+          "referenceAnswer": "I'm definitely a coffee person! I need a cup of iced Americano every morning to start my day.",
+          "sampleCn": "我绝对是咖啡派！我每天早上都需要一杯冰美式来开启新的一天。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Haha I feel that! What about dinner—do you usually cook at home or eat out during the week?",
+          "cn": "哈哈懂你！那晚饭呢——工作日你一般自己做饭还是出去吃？",
+          "hint": {
+            "tipCn": "聊聊工作日做饭、点外卖还是下馆子的习惯和原因",
+            "starterHint": "During the week I usually...",
+            "keyPhrases": [
+              "cook at home",
+              "eat out",
+              "order delivery",
+              "save time"
+            ],
+            "referenceAnswer": "During the week I usually order delivery to save time, and I only cook or eat out on weekends.",
+            "sampleCn": "工作日我一般点外卖省时间，只有周末才会自己做饭或者出去下馆子。"
+          }
+        },
+        {
+          "en": "Makes total sense. What is your go-to comfort food when you're tired or hungry?",
+          "cn": "完全理解。你累了或者很饿的时候，最想吃的治愈系美食是什么？",
+          "hint": {
+            "tipCn": "分享一道让你瞬间满足的食物，比如火锅、面条、烤肉或甜品",
+            "starterHint": "My go-to comfort food is definitely...",
+            "keyPhrases": [
+              "comfort food",
+              "hot pot",
+              "a bowl of noodles",
+              "spicy food"
+            ],
+            "referenceAnswer": "My go-to comfort food is a hot bowl of spicy noodles. It always makes me feel better right away!",
+            "sampleCn": "我最爱的治愈系美食是一大碗热腾腾的辣面，每次吃完立刻心情变好！"
+          }
+        },
+        {
+          "en": "Now I'm getting hungry! Have you found any restaurant recently that is really worth a try?",
+          "cn": "说得我都饿了！你最近有发现什么特别值得一试的店吗？",
+          "hint": {
+            "tipCn": "推荐一家最近吃过觉得不错的店，或者问对方有什么推荐",
+            "starterHint": "Actually, there's a small place near...",
+            "keyPhrases": [
+              "worth a try",
+              "great atmosphere",
+              "reasonable price",
+              "recommend"
+            ],
+            "referenceAnswer": "There's a cozy ramen shop near my home that's totally worth a try. What about you—any recommendations?",
+            "sampleCn": "我家附近有一家很温馨的拉面店，非常值得一试。你呢——有什么推荐吗？"
+          }
+        }
+      ]
+    },
+    {
+      "id": "daily-ch-4",
+      "orderIndex": 4,
+      "title": "Shows & Movies Lately",
+      "titleCn": "最近在追什么剧或电影",
+      "topicTag": "影视娱乐",
+      "scenarioDesc": "和朋友互相安利最近在看的电视剧、电影或播客，聊聊喜欢的题材。",
+      "partnerName": "Noah",
+      "partnerRole": "影迷朋友，总在找下一部好剧",
+      "phrases": [
+        {
+          "phrase": "binge-watch",
+          "meaningCn": "一口气刷剧",
+          "matchPatterns": [
+            "binge-watch",
+            "binge watch",
+            "binge-watched",
+            "binged"
+          ]
+        },
+        {
+          "phrase": "be hooked on",
+          "meaningCn": "对……上头/着迷",
+          "matchPatterns": [
+            "hooked on",
+            "addicted to",
+            "really into"
+          ]
+        },
+        {
+          "phrase": "plot twist",
+          "meaningCn": "剧情反转",
+          "matchPatterns": [
+            "plot twist",
+            "plot twists",
+            "big twist"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "I just finished a great series and now I don't know what to watch next. Have you seen any good movies or shows lately?",
+        "cn": "我刚追完一部好剧，现在剧荒了。你最近有看什么好看的电影或剧吗？",
+        "hint": {
+          "tipCn": "聊聊最近看过的一部剧、电影、综艺，或者说最近太忙还没怎么看",
+          "starterHint": "Lately I've been watching...",
+          "keyPhrases": [
+            "be hooked on",
+            "a comedy show",
+            "documentary",
+            "pretty good"
+          ],
+          "referenceAnswer": "Lately I've been hooked on a funny sitcom. The episodes are short, so it's super easy to watch after work.",
+          "sampleCn": "我最近对一部搞笑情景喜剧上头了，每集很短，下班后看特别轻松。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Ooh that sounds fun! What kind of genre do you normally go for—comedy, thriller, or sci-fi?",
+          "cn": "听起来挺有意思！你平时一般偏爱什么类型——喜剧、悬疑还是科幻？",
+          "hint": {
+            "tipCn": "说说自己最喜欢的影视类型和原因（比如解压、反转多）",
+            "starterHint": "I usually go for...",
+            "keyPhrases": [
+              "comedy",
+              "mystery",
+              "plot twist",
+              "relaxing"
+            ],
+            "referenceAnswer": "I usually go for mystery shows with a good plot twist, though I love comedies when I just want to relax.",
+            "sampleCn": "我一般爱看带精彩剧情反转的悬疑剧，不过单纯想放松时也爱看喜剧。"
+          }
+        },
+        {
+          "en": "Do you like to binge-watch a whole season in one weekend, or take it slow one episode a day?",
+          "cn": "你喜欢一个周末一口气刷完一整季，还是每天慢慢看一集？",
+          "hint": {
+            "tipCn": "说说自己追剧的节奏，会不会忍不住熬夜看下一集",
+            "starterHint": "Honestly, if a show is really good, I tend to...",
+            "keyPhrases": [
+              "binge-watch",
+              "stay up late",
+              "one episode a day",
+              "can't stop"
+            ],
+            "referenceAnswer": "Honestly, if a show is really good, I can't stop and end up binge-watching half the season in one night!",
+            "sampleCn": "说实话，如果剧特别好看，我根本停不下来，一晚上就能一口气刷半季！"
+          }
+        },
+        {
+          "en": "Haha same here! Do you watch English shows with subtitles to practice listening too?",
+          "cn": "哈哈我也是！你平时看英文剧会配字幕顺便练听力吗？",
+          "hint": {
+            "tipCn": "聊聊自己看英文剧的习惯（双语字幕、英文字幕还是关字幕）",
+            "starterHint": "Yes, I usually turn on...",
+            "keyPhrases": [
+              "English subtitles",
+              "pick up",
+              "natural expressions",
+              "practice listening"
+            ],
+            "referenceAnswer": "Yes! I turn on English subtitles so I can pick up natural everyday expressions while enjoying the story.",
+            "sampleCn": "会的！我会开英文字幕，这样边看剧情边顺便学到地道的日常表达。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "daily-ch-5",
+      "orderIndex": 5,
+      "title": "Shopping & Good Finds",
+      "titleCn": "逛街与网购种草",
+      "topicTag": "消费购物",
+      "scenarioDesc": "聊聊最近买到超满意的小物件、踩雷经历，以及更偏爱线下逛街还是网购。",
+      "partnerName": "Mia",
+      "partnerRole": "精打细算又爱分享好物的朋友",
+      "phrases": [
+        {
+          "phrase": "on sale",
+          "meaningCn": "打折促销",
+          "matchPatterns": [
+            "on sale",
+            "good deal",
+            "discount"
+          ]
+        },
+        {
+          "phrase": "worth the money",
+          "meaningCn": "物有所值",
+          "matchPatterns": [
+            "worth the money",
+            "worth every penny",
+            "worth it"
+          ]
+        },
+        {
+          "phrase": "impulse buy",
+          "meaningCn": "冲动消费",
+          "matchPatterns": [
+            "impulse buy",
+            "impulse buying",
+            "bought it on impulse"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "I just picked up a new desk lamp online and I'm obsessed with it! Have you bought anything nice recently?",
+        "cn": "我刚在网上买了个新台灯，超喜欢！你最近有买到什么不错的东西吗？",
+        "hint": {
+          "tipCn": "分享一件最近买的满意物品（衣服、数码配件、家居小物等）",
+          "starterHint": "Yeah, I recently bought...",
+          "keyPhrases": [
+            "worth the money",
+            "on sale",
+            "super useful",
+            "online shopping"
+          ],
+          "referenceAnswer": "Yeah, I recently bought a pair of comfortable sneakers on sale, and they are totally worth the money.",
+          "sampleCn": "嗯，我最近趁打折买了一双很舒服的运动鞋，真的物有所值。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Oh nice find! Do you do most of your shopping online, or do you still like going to the mall?",
+          "cn": "淘得不错呀！你平时大部分都是网购，还是也会喜欢去商场逛街？",
+          "hint": {
+            "tipCn": "对比一下网购的方便和去实体店试穿/体验的好处",
+            "starterHint": "Mostly online, because...",
+            "keyPhrases": [
+              "compare prices",
+              "try things on",
+              "save time",
+              "shipping"
+            ],
+            "referenceAnswer": "Mostly online because it's easy to compare prices, though I still go to the mall to try on clothes.",
+            "sampleCn": "大部分都在网上买，比价很方便，不过买衣服我还是会去商场试穿。"
+          }
+        },
+        {
+          "en": "True, sizing online can be tricky! Do you ever make an impulse buy late at night?",
+          "cn": "确实，网购尺码有时候挺玄学的！你会有深夜冲动消费的时候吗？",
+          "hint": {
+            "tipCn": "坦白自己会不会冲动下单，或者有什么克制剁手的小技巧",
+            "starterHint": "Haha sometimes! To avoid impulse buys, I...",
+            "keyPhrases": [
+              "impulse buy",
+              "add to cart",
+              "think twice",
+              "wait a day"
+            ],
+            "referenceAnswer": "Haha sometimes! Now I leave things in my cart for a day so I can think twice before checking out.",
+            "sampleCn": "哈哈偶尔会！现在我会把东西先放购物车里晾一天，三思之后再结账。"
+          }
+        },
+        {
+          "en": "That's a really smart habit. What's one thing currently on your wish list?",
+          "cn": "这习惯太聪明了。那你现在购物车或愿望清单里最想买的一样东西是什么？",
+          "hint": {
+            "tipCn": "说说接下来打算入手的东西（耳机、旅行箱、键盘、咖啡机等）",
+            "starterHint": "I've been eyeing a...",
+            "keyPhrases": [
+              "wish list",
+              "noise-canceling headphones",
+              "wait for a sale",
+              "upgrade"
+            ],
+            "referenceAnswer": "I've been eyeing a good pair of noise-canceling headphones. I'm waiting for them to go on sale.",
+            "sampleCn": "我最近一直在看一副好用的降噪耳机，正等它打折呢。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "daily-ch-6",
+      "orderIndex": 6,
+      "title": "Workouts & Sleep Routine",
+      "titleCn": "运动与睡眠作息",
+      "topicTag": "健康习惯",
+      "scenarioDesc": "和朋友互相监督健康生活，聊聊平时做什么运动、怎么保持精力以及睡眠作息。",
+      "partnerName": "Sam",
+      "partnerRole": "正在坚持早睡和跑步的自律伙伴",
+      "phrases": [
+        {
+          "phrase": "work out",
+          "meaningCn": "锻炼，健身",
+          "matchPatterns": [
+            "work out",
+            "working out",
+            "worked out",
+            "workout"
+          ]
+        },
+        {
+          "phrase": "stay up late",
+          "meaningCn": "熬夜",
+          "matchPatterns": [
+            "stay up late",
+            "staying up late",
+            "stayed up late"
+          ]
+        },
+        {
+          "phrase": "stick to",
+          "meaningCn": "坚持（某个计划/习惯）",
+          "matchPatterns": [
+            "stick to",
+            "sticking to",
+            "stuck to"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "I just got back from a 20-minute jog and I feel way more awake! Do you usually work out during the week?",
+        "cn": "我刚慢跑了20分钟回来，整个人清醒多了！你平时工作日会抽空锻炼吗？",
+        "hint": {
+          "tipCn": "说说自己平时做什么运动（散步、跑步、健身、瑜伽），或者老是没时间坚持",
+          "starterHint": "I try to work out...",
+          "keyPhrases": [
+            "work out",
+            "go for a walk",
+            "twice a week",
+            "too tired"
+          ],
+          "referenceAnswer": "I try to work out two or three times a week, mostly walking or doing quick stretching at home.",
+          "sampleCn": "我尽量每周锻炼两三次，主要是散步或者在家做点快速拉伸。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Even short walks make a huge difference! What's the hardest habit for you to stick to?",
+          "cn": "哪怕走一会儿也很有帮助！对你来说最难坚持的健康习惯是什么？",
+          "hint": {
+            "tipCn": "聊聊最难坚持的一点，比如早睡、少喝甜饮料、天天运动",
+            "starterHint": "Honestly, the hardest one to stick to is...",
+            "keyPhrases": [
+              "stick to",
+              "go to bed early",
+              "stay up late",
+              "scroll on my phone"
+            ],
+            "referenceAnswer": "Honestly, the hardest habit to stick to is going to bed early. I always end up scrolling on my phone.",
+            "sampleCn": "说实话，最难坚持的习惯就是早睡，我总是忍不住一直刷手机。"
+          }
+        },
+        {
+          "en": "Oh, scrolling in bed gets all of us! Are you more of an early bird or a night owl?",
+          "cn": "哎呀，睡前刷手机谁能逃得过呢！你更偏向早起鸟还是夜猫子？",
+          "hint": {
+            "tipCn": "说说自己的作息类型，以及晚上或早晨精力最好的时段",
+            "starterHint": "I'm definitely a...",
+            "keyPhrases": [
+              "early bird",
+              "night owl",
+              "stay up late",
+              "more productive"
+            ],
+            "referenceAnswer": "I'm more of a night owl, so I tend to stay up late, even though I know mornings are better for me.",
+            "sampleCn": "我更偏向夜猫子，所以经常熬夜，虽然我知道早起对我更好。"
+          }
+        },
+        {
+          "en": "What's one small change you want to try this month to feel more energetic?",
+          "cn": "这个月你想尝试哪一个小改变，让自己更有精神呢？",
+          "hint": {
+            "tipCn": "定一个轻松可行的小目标（多喝水、11点半前放下手机、每天走6000步）",
+            "starterHint": "This month I want to try...",
+            "keyPhrases": [
+              "put my phone away",
+              "drink more water",
+              "daily steps",
+              "feel refreshed"
+            ],
+            "referenceAnswer": "This month I want to put my phone away by 11:30 p.m. and drink more water throughout the day.",
+            "sampleCn": "这个月我想试着晚上11点半前放下手机，并且白天多喝水。"
+          }
+        }
+      ]
+    }
+  ]
+}

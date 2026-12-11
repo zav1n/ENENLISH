@@ -6,6 +6,7 @@ import type {
   CourseSummary,
   DashboardData,
   DictEntryResult,
+  GrammarMistakeItem,
   GrammarProgressResponse,
   MistakeItem,
   PracticeSessionResponse,
@@ -17,6 +18,7 @@ import type {
   WordbookCatalogItem,
   WordbookEntry,
 } from '../types';
+import { getBrowserTimeZone, getTodayDateKey } from './date';
 
 const PASSCODE_STORAGE_KEY = 'english_studio_access_passcode';
 
@@ -38,13 +40,16 @@ export function setStoredPasscode(code: string): void {
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers || {});
-  if (init?.body && !headers.has('Content-Type')) {
+  if (init?.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
   const passcode = getStoredPasscode();
   if (passcode) {
     headers.set('X-Access-Passcode', passcode);
   }
+  headers.set('X-Client-Date', getTodayDateKey());
+  const tz = getBrowserTimeZone();
+  if (tz) headers.set('X-User-Timezone', tz);
 
   const resp = await fetch(path, { ...init, headers });
   const text = await resp.text();
@@ -75,6 +80,7 @@ export const api = {
       settings: AppSettingsData;
       aiPresets: AIProviderPreset[];
       cloudflareAiBound: boolean;
+      r2Bound?: boolean;
       requirePasscode: boolean;
     }>('/api/bootstrap'),
 
@@ -149,10 +155,22 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  pingStudyDuration: (seconds: number, courseId?: string, readingSeconds?: number) =>
+  pingStudyDuration: (
+    seconds: number,
+    courseId?: string,
+    readingSeconds?: number,
+    opts?: { isGrammar?: boolean; listeningSeconds?: number; keepalive?: boolean }
+  ) =>
     apiFetch<{ ok: boolean }>('/api/study-logs/ping', {
       method: 'POST',
-      body: JSON.stringify({ seconds, courseId, readingSeconds }),
+      keepalive: opts?.keepalive,
+      body: JSON.stringify({
+        seconds,
+        courseId,
+        readingSeconds,
+        listeningSeconds: opts?.listeningSeconds,
+        isGrammar: opts?.isGrammar,
+      }),
     }),
 
   toggleFavoriteSentence: (sentenceId: string) =>
@@ -168,9 +186,11 @@ export const api = {
         mistakeCount: number;
         favoriteSentenceCount: number;
         favoriteWordCount: number;
+        grammarMistakeCount?: number;
       };
       items: MistakeItem[];
       favoriteWords: VocabItem[];
+      grammarMistakes?: GrammarMistakeItem[];
     }>('/api/mistakes'),
 
   markMistakeMastered: (sentenceId: string, mastered = true) =>
@@ -278,21 +298,25 @@ export const api = {
 
   getVocabSessions: () => apiFetch<VocabSessionsResponse>('/api/vocab/sessions'),
 
-  saveVocabSession: (payload: {
-    planId: string;
-    bookId: string;
-    bookTitle: string;
-    mode: 'follow' | 'dictation';
-    phase: 'new' | 'review';
-    wordsStudied: number;
-    correctCount: number;
-    wrongCount: number;
-    accuracy: number;
-    maxCombo: number;
-    durationSeconds: number;
-  }) =>
+  saveVocabSession: (
+    payload: {
+      planId: string;
+      bookId: string;
+      bookTitle: string;
+      mode: 'follow' | 'dictation';
+      phase: 'new' | 'review';
+      wordsStudied: number;
+      correctCount: number;
+      wrongCount: number;
+      accuracy: number;
+      maxCombo: number;
+      durationSeconds: number;
+    },
+    opts?: { keepalive?: boolean }
+  ) =>
     apiFetch<{ ok: boolean; id?: string }>('/api/vocab/sessions', {
       method: 'POST',
+      keepalive: opts?.keepalive,
       body: JSON.stringify(payload),
     }),
 
@@ -486,6 +510,9 @@ export const api = {
     deckType: 'confusion' | 'reading';
     modeTag?: string;
     category?: string;
+    level?: '初级' | '中级' | '高级';
+    contentTypes?: string[];
+    roomModes?: string[];
     coverTheme?: string;
     chapters: unknown[];
   }) =>
@@ -517,4 +544,269 @@ export const api = {
       `/api/grammar/decks/${encodeURIComponent(id)}`,
       { method: 'DELETE' }
     ),
+
+  // English Listening & Reading Article Courses
+  getArticleCoursesState: () =>
+    apiFetch<{
+      states: Record<string, import('../types').ArticleCourseStateItem>;
+      progressByCourse: Record<string, import('../types').ArticleCourseProgressResponse>;
+      customCourses: import('../types').EnglishArticleCourseMeta[];
+    }>('/api/articles/state'),
+
+  joinArticleCourse: (courseId: string) =>
+    apiFetch<{ ok: boolean; courseId: string; isJoined: boolean }>(
+      `/api/articles/${encodeURIComponent(courseId)}/join`,
+      { method: 'POST' }
+    ),
+
+  unjoinArticleCourse: (courseId: string) =>
+    apiFetch<{ ok: boolean; courseId: string; isJoined: boolean }>(
+      `/api/articles/${encodeURIComponent(courseId)}/join`,
+      { method: 'DELETE' }
+    ),
+
+  recordArticleProgress: (
+    courseId: string,
+    payload: {
+      articleId: string;
+      completed?: boolean;
+      listenIncrement?: number;
+      quizScore?: number | null;
+      quizTotal?: number;
+      answers?: number[];
+      lastSentenceIdx?: number;
+      studySecondsDelta?: number;
+      mode?: 'listen' | 'read';
+    }
+  ) =>
+    apiFetch<{ ok: boolean; item: import('../types').ArticleUnitProgressItem }>(
+      `/api/articles/${encodeURIComponent(courseId)}/progress`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  createCustomArticleCourse: (payload: {
+    title: string;
+    subtitle?: string;
+    description?: string;
+    category?: string;
+    level?: '初级' | '中级' | '高级';
+    coverTheme?: string;
+    contentTypes?: string[];
+    roomModes?: string[];
+    articles: import('../types').EnglishArticleUnit[];
+  }) =>
+    apiFetch<{ ok: boolean; id: string }>('/api/articles/courses', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteCustomArticleCourse: (courseId: string) =>
+    apiFetch<{ ok: boolean; deletedId: string }>(
+      `/api/articles/courses/${encodeURIComponent(courseId)}`,
+      { method: 'DELETE' }
+    ),
+
+  generateArticleUnitAI: (
+    courseId: string,
+    payload: {
+      courseTitle: string;
+      level?: string;
+      topic: string;
+      articleStyle?: 'passage' | 'dialogue';
+      customHint?: string;
+      orderIndex?: number;
+    }
+  ) =>
+    apiFetch<{
+      ok: boolean;
+      article: import('../types').EnglishArticleUnit;
+      usedAiLabel: string;
+    }>(`/api/articles/${encodeURIComponent(courseId)}/articles/generate-ai`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteArticleUnit: (courseId: string, articleId: string) =>
+    apiFetch<{ ok: boolean; deletedId: string }>(
+      `/api/articles/${encodeURIComponent(courseId)}/articles/${encodeURIComponent(articleId)}`,
+      { method: 'DELETE' }
+    ),
+
+  // Speaking Chat (口语对话)
+  getSpeakingChatState: () =>
+    apiFetch<{
+      states: Record<string, import('../types').SpeakingChatCourseStateItem>;
+      activeAiLabel: string;
+      activeSttLabel: string;
+      hasCloudStt: boolean;
+    }>('/api/speaking-chat/state'),
+
+  joinSpeakingChatCourse: (courseId: string) =>
+    apiFetch<{ ok: boolean; courseId: string; isJoined: boolean }>(
+      `/api/speaking-chat/courses/${encodeURIComponent(courseId)}/join`,
+      { method: 'POST' }
+    ),
+
+  unjoinSpeakingChatCourse: (courseId: string) =>
+    apiFetch<{ ok: boolean; courseId: string; isJoined: boolean }>(
+      `/api/speaking-chat/courses/${encodeURIComponent(courseId)}/join`,
+      { method: 'DELETE' }
+    ),
+
+  sendSpeakingChatTurn: (payload: {
+    courseTitle: string;
+    chapterTitle: string;
+    level: string;
+    scenarioDesc: string;
+    partnerName: string;
+    partnerRole: string;
+    phrases: import('../types').SpeakingChatPhrase[];
+    history: Array<{ role: 'partner' | 'user'; en: string }>;
+    userMessage: string;
+    fallbackReply?: {
+      en: string;
+      cn: string;
+      hint: import('../types').SpeakingChatTurnHint;
+    };
+  }) =>
+    apiFetch<{
+      tutorCheck: import('../types').SpeakingChatTutorCheck;
+      matchedPhrases: string[];
+      partnerReply: {
+        en: string;
+        cn: string;
+        hint: import('../types').SpeakingChatTurnHint;
+      };
+      usedAiLabel: string;
+    }>('/api/speaking-chat/turn', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  transcribeSpeakingAudio: (audioBlob: Blob, filename = 'speech.webm') => {
+    const formData = new FormData();
+    formData.append('audio', audioBlob, filename);
+    return apiFetch<{
+      ok: boolean;
+      text: string;
+      usedSttLabel: string;
+      fallbackBrowser?: boolean;
+      error?: string;
+    }>('/api/speaking-chat/transcribe', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  summarizeAndSaveSpeakingChat: (payload: {
+    courseId: string;
+    courseTitle: string;
+    chapterId: string;
+    chapterTitle: string;
+    level: string;
+    partnerName: string;
+    phrases: import('../types').SpeakingChatPhrase[];
+    matchedPhrases: string[];
+    messages: import('../types').SpeakingChatMessage[];
+    durationSeconds: number;
+  }) =>
+    apiFetch<{ ok: boolean; session: import('../types').SpeakingChatSavedSession }>(
+      '/api/speaking-chat/summarize',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  getSpeakingChatSessions: () =>
+    apiFetch<{ sessions: import('../types').SpeakingChatSavedSession[] }>(
+      '/api/speaking-chat/sessions'
+    ),
+
+  deleteSpeakingChatSession: (id: string) =>
+    apiFetch<{ ok: boolean; deletedId: string }>(
+      `/api/speaking-chat/sessions/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    ),
+
+  getSpeakingChatMistakes: () =>
+    apiFetch<{ items: import('../types').SpeakingChatMistakeItem[] }>(
+      '/api/speaking-chat/mistakes'
+    ),
+
+  saveSpeakingChatMistake: (payload: {
+    sessionId?: string;
+    courseId: string;
+    chapterTitle: string;
+    userText: string;
+    naturalText: string;
+    naturalCn?: string;
+    corrections: import('../types').SpeakingChatCorrection[];
+  }) =>
+    apiFetch<{ ok: boolean; item: import('../types').SpeakingChatMistakeItem }>(
+      '/api/speaking-chat/mistakes',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  deleteSpeakingChatMistake: (id: string) =>
+    apiFetch<{ ok: boolean; deletedId: string }>(
+      `/api/speaking-chat/mistakes/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    ),
+
+  generateSpeakingChatChapterAI: (
+    courseId: string,
+    payload: {
+      courseTitle: string;
+      level?: string;
+      topic: string;
+      customHint?: string;
+      orderIndex?: number;
+    }
+  ) =>
+    apiFetch<{
+      ok: boolean;
+      chapter: import('../types').SpeakingChatChapter;
+      usedAiLabel: string;
+    }>(`/api/speaking-chat/courses/${encodeURIComponent(courseId)}/chapters/generate-ai`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteSpeakingChatChapter: (courseId: string, chapterId: string) =>
+    apiFetch<{ ok: boolean; deletedId: string }>(
+      `/api/speaking-chat/courses/${encodeURIComponent(courseId)}/chapters/${encodeURIComponent(chapterId)}`,
+      { method: 'DELETE' }
+    ),
+
+  getEnenTtsStatus: (sync = false) =>
+    apiFetch<{
+      r2Bound: boolean;
+      r2TrackedBytes: number;
+      r2ObjectCount: number;
+      r2LimitBytes: number;
+      r2UpdatedAt: string;
+      remoteConfigured: boolean;
+      remoteOrigin: string;
+      hasRemoteToken: boolean;
+      remoteSource: 'settings' | 'env' | 'none';
+    }>(`/api/tts/enen/status${sync ? '?sync=1' : ''}`),
+
+  testRemoteEnenTts: (payload?: { url?: string; token?: string }) =>
+    apiFetch<{
+      online: boolean;
+      voices: string[];
+      latencyMs?: number;
+      error?: string;
+      testedUrl?: string;
+    }>('/api/tts/enen/test', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
 };

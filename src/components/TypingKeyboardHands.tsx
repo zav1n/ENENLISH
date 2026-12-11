@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Palette } from 'lucide-react';
+import { formatPlatformShortcut } from '../lib/format';
 import '../styles/vkeyboardhand.css';
 
 // Powered by MIT-licensed ayuday/vkeyboardhand (https://github.com/ayuday/vkeyboardhand)
@@ -212,6 +213,7 @@ export const TypingKeyboardHands: React.FC<TypingKeyboardHandsProps> = ({
   useEffect(() => {
     if (collapsed) return;
     let alive = true;
+    let detachClick: (() => void) | null = null;
 
     loadVKeyboardHandSvgs()
       .then(({ kbRaw, handRaw }) => {
@@ -271,17 +273,18 @@ export const TypingKeyboardHands: React.FC<TypingKeyboardHandsProps> = ({
           }
         };
         kbSvg.addEventListener('click', handleClick);
-
-        setSvgReady(true);
-
-        return () => {
+        detachClick = () => {
           kbSvg.removeEventListener('click', handleClick);
         };
+
+        setSvgReady(true);
       })
       .catch(() => {});
 
     return () => {
       alive = false;
+      detachClick?.();
+      detachClick = null;
       setSvgReady(false);
     };
   }, [collapsed]);
@@ -367,7 +370,7 @@ export const TypingKeyboardHands: React.FC<TypingKeyboardHandsProps> = ({
 
   return (
     <div
-      className={`hidden sm:block w-full max-w-[730px] rounded-2xl border transition-all ${
+      className={`hidden md:block w-full max-w-[730px] rounded-2xl border transition-all ${
         isLight
           ? 'border-slate-200 bg-white/95 shadow-sm'
           : 'border-white/10 bg-[#121c2f]/95 shadow-2xl'
@@ -415,7 +418,8 @@ export const TypingKeyboardHands: React.FC<TypingKeyboardHandsProps> = ({
             <button
               type="button"
               onClick={onToggleCollapse}
-              title={collapsed ? '展开键盘指法图 (⌘+K)' : '收起键盘指法图 (⌘+K)'}
+              title={formatPlatformShortcut(collapsed ? '展开键盘指法图 (⌘+K)' : '收起键盘指法图 (⌘+K)')}
+              aria-label={collapsed ? '展开键盘指法图' : '收起键盘指法图'}
               className={`flex h-6 w-6 items-center justify-center rounded-full border transition cursor-pointer ${
                 isLight
                   ? 'border-slate-200 bg-slate-100 text-slate-500 hover:bg-slate-200'

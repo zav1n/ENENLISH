@@ -4,6 +4,8 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
+  Bookmark,
+  BookmarkCheck,
   BookOpen,
   Check,
   CheckCircle2,
@@ -30,17 +32,29 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { CollapsibleRoomHeader } from '../components/CollapsibleRoomHeader';
+import { IdlePauseSettingControl } from '../components/IdlePauseSettingControl';
 import { IdleReminderModal } from '../components/IdleReminderModal';
+import { RoomModalShell } from '../components/RoomModalShell';
+import { RoomModeSwitcher } from '../components/RoomModeSwitcher';
 import { WordDetailPopover, type WordPopoverData } from '../components/WordDetailPopover';
 import {
   getGrammarDeckById,
   type GrammarDeckMeta,
   type GrammarReadingSection,
 } from '../data/grammarConfusionData';
+import { useFullscreen } from '../hooks/useFullscreen';
+import { useMobileRoomViewport } from '../hooks/useMobileRoomViewport';
 import { api } from '../lib/api';
+import { formatTimer, sanitizeArticleHtml } from '../lib/format';
 import { saveGrammarLastPos } from '../lib/lastStudyPosition';
 import { soundEngine } from '../lib/sound';
-import { playSpeechText, stopCurrentSpeech } from '../lib/speech';
+import {
+  playSpeechText,
+  prefetchSpeech,
+  stopCurrentSpeech,
+  warmActiveTtsIfNeeded,
+} from '../lib/speech';
 import type { AppSettingsData, GrammarGroupProgressItem } from '../types';
 
 interface GrammarReadingRoomProps {
@@ -51,6 +65,7 @@ interface GrammarReadingRoomProps {
   initialGroupIndex?: number;
   settings: AppSettingsData;
   onUpdateSettings: (patch: Partial<AppSettingsData>) => Promise<void>;
+  onOpenVoiceSettings?: () => void;
   onProgressChanged: () => void;
   onExit: () => void;
 }
@@ -211,12 +226,6 @@ function saveTypographyPrefs(prefs: ReaderTypographyPrefs): void {
   }
 }
 
-function formatTimer(sec: number): string {
-  const m = String(Math.floor(sec / 60)).padStart(2, '0');
-  const s = String(sec % 60).padStart(2, '0');
-  return `${m}:${s}`;
-}
-
 const FORM_LABEL_MAP: Record<string, string> = {
   plural: '复数',
   third_person_singular: '第三人称单数',
@@ -335,9 +344,10 @@ interface WordLinkChallengeItem {
   pos: string;
 }
 
-/** Build interactive challenge strictly from each word's verbatim JSON (ZERO invented sentences!) */
+/** Build interactive challenge strictly from each word's verbatim JSON (ZERO invented sentences!)
+ *  Deterministically shuffles question order by group ID so Q1/Q2 never always match Option 1/2! */
 function buildWordLinkChallenges(grp: WordLinkGroupData): WordLinkChallengeItem[] {
-  return grp.words.map((w, idx) => {
+  const raw: WordLinkChallengeItem[] = grp.words.map((w, idx) => {
     // Collect candidate surface forms strictly from w.word and w.forms
     const formCandidates = new Set<string>([w.word]);
     if (w.forms && typeof w.forms === 'object') {
@@ -389,6 +399,32 @@ function buildWordLinkChallenges(grp: WordLinkGroupData): WordLinkChallengeItem[
       pos: fallbackDef.pos || '',
     };
   });
+
+  if (raw.length <= 1) return raw;
+
+  // Deterministic FNV-1a hash seed from grp.id
+  let seed = 2166136261;
+  for (let i = 0; i < grp.id.length; i++) {
+    seed = Math.imul(seed ^ grp.id.charCodeAt(i), 16777619) >>> 0;
+  }
+
+  if (raw.length === 2) {
+    return (seed & 1) === 1 ? [raw[1], raw[0]] : raw;
+  }
+
+  const shuffled = [...raw];
+  let s = seed || 1337;
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const isIdentity = shuffled.every((item, i) => item.id === raw[i].id);
+  if (isIdentity) {
+    const first = shuffled.shift()!;
+    shuffled.push(first);
+  }
+  return shuffled;
 }
 
 export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
@@ -399,6 +435,7 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
   initialGroupIndex,
   settings,
   onUpdateSettings,
+  onOpenVoiceSettings,
   onProgressChanged,
   onExit,
 }) => {
@@ -411,7 +448,16 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
   const [progressMap, setProgressMap] = useState<Record<string, GrammarGroupProgressItem>>({});
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
   const [wordPopover, setWordPopover] = useState<WordPopoverData | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
+  const {
+    navCollapsed,
+    toggleNav,
+    handleMainScroll,
+    roomStyle,
+  } = useMobileRoomViewport();
+  const [wlDeferredGroups, setWlDeferredGroups] = useState<WordLinkGroupData[]>([]);
+  const [wlSavedVocabMap, setWlSavedVocabMap] = useState<Record<string, boolean>>({});
+  const [wlSavingVocab, setWlSavingVocab] = useState(false);
 
   // Reading Typography Preferences (Font Size + Font Family)
   const [typo, setTypo] = useState<ReaderTypographyPrefs>(() => loadTypographyPrefs());
@@ -526,16 +572,19 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
     });
   }, []);
 
-  // Flush reading / study seconds cleanly into D1 study_logs (credits reading_seconds in Reading mode!)
+  // Flush reading / study seconds cleanly into D1 study_logs (credits reading_seconds in Reading mode, never pollutes coursesPracticedCount!)
   const flushTimeDelta = useCallback(
-    async (minThreshold = 2) => {
+    async (minThreshold = 2, keepalive = false) => {
       const delta = Math.max(0, elapsedSecRef.current - lastFlushedSecRef.current);
       if (delta < minThreshold) return;
       lastFlushedSecRef.current = elapsedSecRef.current;
       const isReadingNow = modeRef.current === 'read';
       const chunk = Math.min(600, delta);
       await api
-        .pingStudyDuration(chunk, deckId, isReadingNow ? chunk : 0)
+        .pingStudyDuration(chunk, deckId, isReadingNow ? chunk : 0, {
+          isGrammar: true,
+          keepalive,
+        })
         .catch(() => undefined);
     },
     [deckId]
@@ -547,20 +596,24 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
     if (mode === 'read') setIdlePaused(false);
   }, [mode]);
 
-  // Activity tracker for idle pause reminder (WordLink learn mode only)
+  // Activity tracker (covers keyboard, pointer, wheel, and scroll for both learn idle-pause & read passive cap)
   useEffect(() => {
     const bump = () => {
       if (!idlePaused) lastActivityRef.current = Date.now();
     };
     window.addEventListener('keydown', bump, true);
     window.addEventListener('pointerdown', bump, true);
+    window.addEventListener('wheel', bump, { capture: true, passive: true });
+    window.addEventListener('scroll', bump, { capture: true, passive: true });
     return () => {
       window.removeEventListener('keydown', bump, true);
       window.removeEventListener('pointerdown', bump, true);
+      window.removeEventListener('wheel', bump, true);
+      window.removeEventListener('scroll', bump, true);
     };
   }, [idlePaused]);
 
-  // Live 1s timer (pauses when tab is hidden, all chapters finished, or idle in WordLink learn mode; reading modes never trigger idle popup)
+  // Live 1s timer (pauses on hidden tab / finished / idle in WordLink learn mode; silently caps passive reading after 5m inactivity with NO popup)
   useEffect(() => {
     const id = window.setInterval(() => {
       if (document.visibilityState === 'hidden' || wlAllFinishedRef.current) return;
@@ -574,18 +627,28 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
         setIdlePaused(true);
         return;
       }
+      if (!idleApplies && Date.now() - lastActivityRef.current >= 5 * 60 * 1000) {
+        return;
+      }
       setElapsedSec((prev) => {
         const next = prev + 1;
         elapsedSecRef.current = next;
         return next;
       });
       if (elapsedSecRef.current - lastFlushedSecRef.current >= 20) {
-        void flushTimeDelta(20);
+        void flushTimeDelta(20, false);
       }
     }, 1000);
+
+    const onPageHide = () => {
+      void flushTimeDelta(1, true);
+    };
+    window.addEventListener('pagehide', onPageHide);
+
     return () => {
       window.clearInterval(id);
-      void flushTimeDelta(2);
+      window.removeEventListener('pagehide', onPageHide);
+      void flushTimeDelta(2, true);
     };
   }, [flushTimeDelta, isWordlink, idlePaused, idleReminderEnabled, idleReminderMinutes]);
 
@@ -689,6 +752,7 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
         if (active && data) {
           loadedWlChapterIdRef.current = meta.id;
           setWlChapter(data);
+          setWlDeferredGroups([]);
           // Pick initial group cleanly: explicit initialGroupIndex on first learn open, else first unfinished group in chapter!
           let startIdx = 0;
           if (
@@ -726,7 +790,7 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
     saveGrammarLastPos(deckId, {
       chapterId: wlChapter.id,
       chapterOrderIndex: wlChapter.orderIndex,
-      groupIndex: wlLearnGroupIdx,
+      groupIndex: Math.min(wlLearnGroupIdx, Math.max(0, wlChapter.groups.length - 1)),
     });
   }, [isWordlink, deckId, wlChapter, wlLearnGroupIdx, mode]);
 
@@ -805,21 +869,19 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
   }, [wlGlobalSearch, wlWordIndex]);
 
   useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (lightboxImg) setLightboxImg(null);
         else if (wordPopover) setWordPopover(null);
+        else if (wlSettingsOpen) setWlSettingsOpen(false);
         else if (typoOpen) setTypoOpen(false);
       }
     };
-    document.addEventListener('fullscreenchange', onFs);
     window.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('fullscreenchange', onFs);
       window.removeEventListener('keydown', onKey);
     };
-  }, [lightboxImg, wordPopover, typoOpen]);
+  }, [lightboxImg, wordPopover, wlSettingsOpen, typoOpen]);
 
   // Unified chapter list (static archive chapters + any AI/MD user-added chapters!)
   const navChapters = useMemo(() => {
@@ -887,6 +949,11 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
     if (activeKind !== 'article' || !articleData) return null;
     return articleData.chapters.find((c) => c.id === currentNavChapter?.id) || articleData.chapters[0] || null;
   }, [activeKind, articleData, currentNavChapter?.id]);
+
+  const sanitizedArticleHtml = useMemo(
+    () => (activeArticleChapter?.html ? sanitizeArticleHtml(activeArticleChapter.html) : ''),
+    [activeArticleChapter?.html]
+  );
 
   const handleExit = useCallback(async () => {
     stopCurrentSpeech();
@@ -1063,17 +1130,39 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
     });
   }, [wlChapter, wlFilterMode, wlLocalFilter]);
 
-  // Active group & challenges for WordLink Learn Mode
+  // Active group & challenges for WordLink Learn Mode (includes deferred standalone retry cards)
+  const effectiveLearnGroups = useMemo(() => {
+    if (!wlChapter) return [];
+    return [...wlChapter.groups, ...wlDeferredGroups];
+  }, [wlChapter, wlDeferredGroups]);
+
   const activeLearnGroup = useMemo(() => {
-    if (!wlChapter || wlChapter.groups.length === 0) return null;
-    const safeIdx = Math.max(0, Math.min(wlChapter.groups.length - 1, wlLearnGroupIdx));
-    return wlChapter.groups[safeIdx];
-  }, [wlChapter, wlLearnGroupIdx]);
+    if (effectiveLearnGroups.length === 0) return null;
+    const safeIdx = Math.max(0, Math.min(effectiveLearnGroups.length - 1, wlLearnGroupIdx));
+    return effectiveLearnGroups[safeIdx];
+  }, [effectiveLearnGroups, wlLearnGroupIdx]);
 
   const activeLearnChallenges = useMemo(() => {
     if (!activeLearnGroup || !activeLearnGroup.isPaired) return [];
     return buildWordLinkChallenges(activeLearnGroup);
   }, [activeLearnGroup]);
+
+  // Warm remote TTS & prefetch WordLink group sentences/words so audio plays instantly
+  useEffect(() => {
+    warmActiveTtsIfNeeded();
+    if (activeKind !== 'wordlink' || !activeLearnGroup) return;
+    if (activeLearnGroup.isPaired) {
+      for (const q of activeLearnChallenges.slice(0, 3)) {
+        const txt = q.originalExampleEn || q.answerWord;
+        if (txt) prefetchSpeech(txt, settings.accent);
+      }
+    } else if (activeLearnGroup.words[0]) {
+      const w = activeLearnGroup.words[0];
+      prefetchSpeech(w.word, settings.accent);
+      const ex = w.definitions[0]?.example_en;
+      if (ex) prefetchSpeech(ex, settings.accent);
+    }
+  }, [activeKind, activeLearnGroup, activeLearnChallenges, settings.accent]);
 
   const activeLearnAllSolved = useMemo(() => {
     if (!activeLearnGroup) return false;
@@ -1088,7 +1177,7 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
     if (!wlChapter) return;
     clearWlTimers();
     wlActionTokenRef.current += 1;
-    if (wlLearnGroupIdx < wlChapter.groups.length - 1) {
+    if (wlLearnGroupIdx < effectiveLearnGroups.length - 1) {
       setWlLearnGroupIdx((i) => i + 1);
       mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
@@ -1103,6 +1192,7 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
   }, [
     wlChapter,
     wlLearnGroupIdx,
+    effectiveLearnGroups.length,
     clearWlTimers,
     handleMarkUnitRead,
     chapterIndex,
@@ -1110,6 +1200,57 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
     switchChapterByIndex,
     handleExit,
   ]);
+
+  const handleWlDeferStandalone = useCallback(() => {
+    if (!activeLearnGroup || !wlChapter) return;
+    clearWlTimers();
+    wlActionTokenRef.current += 1;
+    void api
+      .recordGrammarProgress({
+        deckId,
+        chapterId: wlChapter.id,
+        groupId: activeLearnGroup.id,
+        completedSentenceIds: [],
+        isGroupCompleted: false,
+        mistakeDelta: 1,
+        durationSeconds: 0,
+      })
+      .catch(() => undefined);
+
+    setWlDeferredGroups((prev) => {
+      const last = prev[prev.length - 1];
+      if (last && last.id === activeLearnGroup.id) return prev;
+      return [...prev, activeLearnGroup];
+    });
+    setWlLearnGroupIdx((i) => i + 1);
+    mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeLearnGroup, wlChapter, clearWlTimers, deckId]);
+
+  const handleWlSaveStandaloneVocab = useCallback(async () => {
+    if (!activeLearnGroup || wlSavingVocab) return;
+    const w = activeLearnGroup.words[0];
+    if (!w) return;
+    const key = w.word.toLowerCase();
+    if (wlSavedVocabMap[key]) return;
+    setWlSavingVocab(true);
+    try {
+      const def0 = w.definitions[0];
+      await api.saveVocabWord({
+        word: w.word,
+        ipaUs: w.pronunciation || '',
+        ipaUk: w.pronunciation || '',
+        pos: def0?.pos || '',
+        meaningCn: w.concise_definition || def0?.explanation_cn || '',
+        exampleEn: def0?.example_en || '',
+        exampleCn: def0?.example_cn || '',
+      });
+      setWlSavedVocabMap((prev) => ({ ...prev, [key]: true }));
+    } catch {
+      // ignore
+    } finally {
+      setWlSavingVocab(false);
+    }
+  }, [activeLearnGroup, wlSavingVocab, wlSavedVocabMap]);
 
   const handleWlPickOption = useCallback(
     (pickedWord: string) => {
@@ -1126,6 +1267,17 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
         setWlLearnWrong((prev) => ({ ...prev, [targetQ.id]: true }));
         setWlLearnShake((prev) => ({ ...prev, [targetQ.id]: (prev[targetQ.id] || 0) + 1 }));
         setWlRevealedExp((prev) => ({ ...prev, [targetQ.id]: true }));
+        void api
+          .recordGrammarProgress({
+            deckId,
+            chapterId: wlChapter.id,
+            groupId: activeLearnGroup.id,
+            completedSentenceIds: Object.keys(wlLearnSolved).filter((k) => wlLearnSolved[k]),
+            isGroupCompleted: false,
+            mistakeDelta: 1,
+            durationSeconds: 0,
+          })
+          .catch(() => undefined);
         return;
       }
 
@@ -1561,7 +1713,7 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
 
   if (!deck) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center bg-[#081020] text-slate-300">
+      <div className="flex h-dvh flex-col items-center justify-center bg-[#081020] text-slate-300">
         <p className="text-sm">未找到该语法阅读专题</p>
         <button
           type="button"
@@ -1611,7 +1763,8 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
 
   return (
     <div
-      className={`relative flex h-screen w-full flex-col overflow-hidden transition-colors duration-300 select-text ${
+      style={roomStyle}
+      className={`relative flex w-full flex-col overflow-hidden transition-colors duration-300 select-text ${
         isLight ? 'bg-[#f4f7fb] text-slate-900' : 'bg-[#081020] text-slate-100'
       }`}
     >
@@ -1622,9 +1775,16 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
         />
       </div>
 
-      {/* Top Header */}
+      {/* Animated Collapsible Top Header */}
+      <CollapsibleRoomHeader
+        collapsed={navCollapsed}
+        onToggle={toggleNav}
+        onBack={() => void handleExit()}
+        backLabel="返回专题目录"
+        isLight={isLight}
+      >
       <header
-        className={`relative z-30 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b shrink-0 ${
+        className={`relative z-30 flex flex-wrap items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 py-2.5 sm:py-3 border-b shrink-0 ${
           isLight ? 'border-slate-200 bg-white/90' : 'border-white/8 bg-[#0b1529]/85'
         } backdrop-blur-md`}
       >
@@ -1661,7 +1821,13 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
               </span>
             </div>
             {currentNavChapter && (
-              <p className="truncate text-[11px] text-slate-400">{currentNavChapter.title}</p>
+              <p
+                className={`truncate text-[11px] ${
+                  isLight ? 'text-slate-600' : 'text-slate-400'
+                }`}
+              >
+                {currentNavChapter.title}
+              </p>
             )}
           </div>
         </div>
@@ -1719,212 +1885,64 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
           </div>
         </div>
 
-        {/* Right: Learn/Read Toggle (for WordLink) + Typography (Font Size & Font Family) + Theme + Fullscreen */}
+        {/* Right: Adaptive RoomModeSwitcher + Typography + Theme + Fullscreen */}
         <div className="flex items-center gap-2">
-          {isWordlink && activeKind === 'wordlink' && (
-            <div
-              className={`inline-flex items-center rounded-xl p-0.5 border text-xs font-bold ${
-                isLight ? 'border-slate-200 bg-slate-100' : 'border-white/10 bg-white/5'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => handleSwitchMode('learn')}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 transition cursor-pointer ${
-                  mode === 'learn'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : isLight
-                      ? 'text-slate-500 hover:text-slate-800'
-                      : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <GraduationCap className="h-3.5 w-3.5" />
-                学习
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchMode('read')}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 transition cursor-pointer ${
-                  mode === 'read'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : isLight
-                      ? 'text-slate-500 hover:text-slate-800'
-                      : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                阅读
-              </button>
-            </div>
+          {isWordlink && activeKind === 'wordlink' ? (
+            <RoomModeSwitcher
+              modes={deck.roomModes?.length ? deck.roomModes : ['fill', 'read']}
+              activeMode={mode === 'read' ? 'read' : 'fill'}
+              onChange={(nextMode) => handleSwitchMode(nextMode === 'read' ? 'read' : 'learn')}
+              isLight={isLight}
+            />
+          ) : (
+            <RoomModeSwitcher
+              modes={deck.roomModes?.length ? deck.roomModes : ['read']}
+              activeMode="read"
+              onChange={() => {}}
+              isLight={isLight}
+            />
           )}
 
-          {/* Typography Controls Button (Font Size + Font Family) */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setTypoOpen((v) => !v)}
-              title="阅读排版：调整字体大小与字体"
-              aria-label="阅读排版设置"
-              className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition cursor-pointer ${
-                typoOpen
-                  ? 'border-blue-500 bg-blue-600 text-white'
-                  : isLight
-                    ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                    : 'border-white/10 bg-white/5 text-slate-200 hover:bg-white/10'
-              }`}
-            >
-              <Type className="h-4 w-4" />
-              <span className="hidden sm:inline">排版</span>
-              <span className="font-mono text-[10px] opacity-80">{typo.fontSize}px</span>
-            </button>
+          {/* Typography Controls Button (Opens Centered RoomModalShell — never clips off mobile edges!) */}
+          <button
+            type="button"
+            onClick={() => {
+              setWlSettingsOpen(false);
+              setTypoOpen(true);
+            }}
+            title="阅读排版：调整字体大小与字体"
+            aria-label="阅读排版设置"
+            className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition cursor-pointer ${
+              typoOpen
+                ? 'border-blue-500 bg-blue-600 text-white'
+                : isLight
+                  ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                  : 'border-white/10 bg-white/5 text-slate-200 hover:bg-white/10'
+            }`}
+          >
+            <Type className="h-4 w-4" />
+            <span className="hidden sm:inline">排版</span>
+            <span className="font-mono text-[10px] opacity-80">{typo.fontSize}px</span>
+          </button>
 
-            {typoOpen && (
-              <div
-                className={`absolute right-0 top-11 z-50 w-80 rounded-2xl border p-4 shadow-2xl space-y-4 ${
-                  isLight
-                    ? 'border-slate-200 bg-white text-slate-900'
-                    : 'border-white/15 bg-[#0d1930] text-slate-100'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold">
-                    <Type className="h-3.5 w-3.5 text-blue-500" />
-                    <span>阅读排版设置</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => updateTypo(DEFAULT_TYPO)}
-                      title="恢复默认排版"
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-slate-400 hover:bg-slate-100/10 hover:text-blue-500 cursor-pointer"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      重置
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTypoOpen(false)}
-                      aria-label="关闭排版设置"
-                      className="rounded-lg p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Font Size Controls */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold">字体大小</span>
-                    <span className="font-mono font-bold text-blue-500">{typo.fontSize}px</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => updateTypo({ fontSize: typo.fontSize - 1 })}
-                      disabled={typo.fontSize <= 12}
-                      aria-label="减小字号"
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border disabled:opacity-35 cursor-pointer ${
-                        isLight
-                          ? 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                          : 'border-white/12 bg-white/5 text-slate-200 hover:bg-white/10'
-                      }`}
-                    >
-                      <Minus className="h-3.5 w-3.5" />
-                    </button>
-                    <input
-                      type="range"
-                      min={12}
-                      max={26}
-                      step={1}
-                      aria-label="字体大小滑块"
-                      value={typo.fontSize}
-                      onChange={(e) => updateTypo({ fontSize: Number(e.target.value) })}
-                      className="flex-1 accent-blue-600 cursor-pointer"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => updateTypo({ fontSize: typo.fontSize + 1 })}
-                      disabled={typo.fontSize >= 26}
-                      aria-label="增大字号"
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border disabled:opacity-35 cursor-pointer ${
-                        isLight
-                          ? 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                          : 'border-white/12 bg-white/5 text-slate-200 hover:bg-white/10'
-                      }`}
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-5 gap-1">
-                    {FONT_SIZE_PRESETS.map((p) => (
-                      <button
-                        key={p.size}
-                        type="button"
-                        onClick={() => updateTypo({ fontSize: p.size })}
-                        className={`rounded-lg py-1 text-[11px] font-bold transition cursor-pointer ${
-                          typo.fontSize === p.size
-                            ? 'bg-blue-600 text-white'
-                            : isLight
-                              ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                              : 'bg-white/6 text-slate-300 hover:bg-white/12'
-                        }`}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Font Family Controls */}
-                <div className="space-y-2">
-                  <div className="text-xs font-bold">阅读字体</div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {READER_FONT_OPTIONS.map((opt) => {
-                      const active = typo.fontFamily === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => updateTypo({ fontFamily: opt.id })}
-                          style={{ fontFamily: opt.stack }}
-                          className={`flex flex-col items-start rounded-xl border px-2.5 py-2 text-left transition cursor-pointer ${
-                            active
-                              ? 'border-blue-500 bg-blue-600/12 text-blue-600 ring-1 ring-blue-500/30'
-                              : isLight
-                                ? 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-blue-300'
-                                : 'border-white/10 bg-white/[0.04] text-slate-200 hover:border-white/25'
-                          }`}
-                        >
-                          <span className="text-xs font-bold">{opt.label}</span>
-                          <span className="text-[10px] opacity-65">{opt.sample}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {activeKind === 'wordlink' && (
-            <button
-              type="button"
-              onClick={() => {
-                setTypoOpen(false);
-                setWlSettingsOpen(true);
-              }}
-              title="学习模式设置"
-              aria-label="学习模式设置"
-              className={`flex h-9 w-9 items-center justify-center rounded-xl border transition cursor-pointer ${
-                isLight
+          <button
+            type="button"
+            onClick={() => {
+              setTypoOpen(false);
+              setWlSettingsOpen(true);
+            }}
+            title="房间设置"
+            aria-label="学习模式设置"
+            className={`flex h-9 w-9 items-center justify-center rounded-xl border transition cursor-pointer ${
+              wlSettingsOpen
+                ? 'border-blue-500 bg-blue-600 text-white'
+                : isLight
                   ? 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
                   : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <Settings className="h-4 w-4" />
-            </button>
-          )}
+            }`}
+          >
+            <Settings className="h-4 w-4" />
+          </button>
 
           <button
             type="button"
@@ -1941,10 +1959,9 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
 
           <button
             type="button"
-            onClick={() => {
-              if (!document.fullscreenElement) void document.documentElement.requestFullscreen();
-              else void document.exitFullscreen();
-            }}
+            onClick={() => void toggleFullscreen()}
+            aria-label="切换全屏"
+            title="切换全屏"
             className={`hidden sm:flex h-9 w-9 items-center justify-center rounded-xl border transition cursor-pointer ${
               isLight
                 ? 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
@@ -1955,12 +1972,16 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
           </button>
         </div>
       </header>
+      </CollapsibleRoomHeader>
 
       {/* Main Content */}
       <main
         ref={mainScrollRef}
+        onScroll={handleMainScroll}
         style={readerStyle}
-        className="flex-1 overflow-y-auto px-4 sm:px-6 py-7"
+        className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-6 pb-8 md:py-7 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          navCollapsed ? 'pt-[calc(3.5rem+env(safe-area-inset-top))]' : 'pt-5'
+        }`}
       >
         {/* ==================== LAYOUT 1: VERBATIM ARTICLE READER (PrepEdu) ==================== */}
         {activeKind === 'article' && (
@@ -1973,10 +1994,18 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
             ) : (
               <>
                 <div className="space-y-2 text-center">
-                  <h1 className="text-[1.65em] font-extrabold tracking-tight leading-snug">
+                  <h1
+                    className={`text-[1.65em] font-extrabold tracking-tight leading-snug ${
+                      isLight ? 'text-slate-900' : 'text-white'
+                    }`}
+                  >
                     {activeArticleChapter.title}
                   </h1>
-                  <p className={`text-[0.86em] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                  <p
+                    className={`text-[0.86em] font-medium ${
+                      isLight ? 'text-slate-700' : 'text-slate-300'
+                    }`}
+                  >
                     {activeArticleChapter.subtitle}
                   </p>
                   {articleData?.sourceUrl && (
@@ -1985,10 +2014,10 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
                       target="_blank"
                       rel="noopener noreferrer"
                       className={`inline-flex items-center gap-1 text-xs font-semibold hover:underline ${
-                        isLight ? 'text-blue-600' : 'text-cyan-400'
+                        isLight ? 'text-blue-700' : 'text-cyan-400'
                       }`}
                     >
-                      <span>原文出处：PrepEdu（原封不动完整保留文本、表格与配图）</span>
+                      <span>原文出处：PrepEdu（点击正文任意英文单词可查词发音）</span>
                       <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
@@ -2000,6 +2029,12 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
                     if (target.tagName === 'IMG') {
                       const img = target as HTMLImageElement;
                       setLightboxImg({ src: img.src, alt: img.alt || '' });
+                      return;
+                    }
+                    if (target.closest('a, button')) return;
+                    const picked = extractWordAtClick(e);
+                    if (picked && /^[A-Za-z][A-Za-z'-]{1,}$/.test(picked)) {
+                      void handleLookupWord(picked, '', '');
                     }
                   }}
                   className={`rounded-2xl border p-5 sm:p-8 ${
@@ -2010,9 +2045,9 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
                 >
                   <div
                     className={`prepedu-article ${
-                      isLight ? 'prepedu-light text-slate-700' : 'prepedu-dark text-slate-200'
+                      isLight ? 'prepedu-light text-slate-800' : 'prepedu-dark text-slate-200'
                     } [&_img]:cursor-zoom-in`}
-                    dangerouslySetInnerHTML={{ __html: activeArticleChapter.html }}
+                    dangerouslySetInnerHTML={{ __html: sanitizedArticleHtml }}
                   />
                 </article>
 
@@ -2200,7 +2235,7 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
                           {showSummaryHere ? (
                             <div className="max-w-2xl px-2 py-0.5 select-text">
                               <div
-                                className={`flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs sm:text-sm font-semibold leading-relaxed ${
+                                className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-xs sm:text-sm font-semibold leading-relaxed ${
                                   isLight ? 'text-amber-700' : 'text-amber-300/90'
                                 }`}
                               >
@@ -2211,21 +2246,23 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
                                     '';
                                   return (
                                     <React.Fragment key={`sum-${w.id}`}>
-                                      <span className="inline-flex flex-wrap items-baseline gap-1">
-                                        <span
-                                          role="button"
-                                          tabIndex={-1}
-                                          title="点击查词与发音"
-                                          onClick={() => void handleLookupWord(w.word, '', gloss)}
-                                          className="font-extrabold cursor-pointer hover:underline underline-offset-2"
-                                        >
-                                          {w.word}
+                                      <span className="inline-flex flex-wrap items-baseline justify-center gap-1">
+                                        <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
+                                          <span
+                                            role="button"
+                                            tabIndex={-1}
+                                            title="点击查词与发音"
+                                            onClick={() => void handleLookupWord(w.word, '', gloss)}
+                                            className="font-extrabold cursor-pointer hover:underline underline-offset-2"
+                                          >
+                                            {w.word}
+                                          </span>
+                                          <span className="opacity-70">➡️</span>
                                         </span>
-                                        <span className="opacity-70">➡️</span>
                                         <span>{gloss}</span>
                                       </span>
                                       {idx < activeLearnGroup.words.length - 1 && (
-                                        <span className="opacity-40 select-none">｜</span>
+                                        <span className="hidden sm:inline opacity-40 select-none">｜</span>
                                       )}
                                     </React.Fragment>
                                   );
@@ -3352,16 +3389,20 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
             </div>
           </footer>
         ) : (
-          <footer className="pointer-events-none fixed bottom-5 inset-x-0 z-30 flex justify-center bg-transparent px-4">
+          <footer
+            className={`relative z-20 shrink-0 border-t px-3 sm:px-6 py-2.5 sm:py-3.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] backdrop-blur-md flex justify-center ${
+              isLight ? 'border-slate-200 bg-white/95' : 'border-white/10 bg-[#0b1529]/92'
+            }`}
+          >
             {activeLearnGroup.isPaired && activeLearnAllSolved ? (
-              <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={handleWlGoNextGroup}
                   className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-600/30 hover:bg-blue-500 transition cursor-pointer"
                 >
                   <span>
-                    {wlLearnGroupIdx < wlChapter.groups.length - 1
+                    {wlLearnGroupIdx < effectiveLearnGroups.length - 1
                       ? '恭喜通关，下一组'
                       : chapterIndex < navChapters.length - 1
                         ? '恭喜通关，继续下一章'
@@ -3387,18 +3428,61 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={handleWlDeferStandalone}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs sm:text-sm font-bold shadow-lg backdrop-blur-md transition cursor-pointer ${
+                    isLight
+                      ? 'border-amber-300 bg-amber-50/95 text-amber-800 hover:bg-amber-100'
+                      : 'border-amber-400/40 bg-[#1f160c]/90 text-amber-300 hover:bg-amber-500/20'
+                  }`}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>不认识，稍后重练</span>
+                </button>
+
+                {(() => {
+                  const standaloneWord = activeLearnGroup.words[0];
+                  const isSaved = standaloneWord
+                    ? Boolean(wlSavedVocabMap[standaloneWord.word.toLowerCase()])
+                    : false;
+                  return (
+                    <button
+                      type="button"
+                      disabled={wlSavingVocab || isSaved}
+                      onClick={() => void handleWlSaveStandaloneVocab()}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs sm:text-sm font-bold shadow-lg backdrop-blur-md transition cursor-pointer disabled:opacity-75 ${
+                        isSaved
+                          ? isLight
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                            : 'border-emerald-400/40 bg-emerald-500/20 text-emerald-300'
+                          : isLight
+                            ? 'border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-50'
+                            : 'border-white/15 bg-[#0d1930]/90 text-slate-200 hover:bg-[#132240]'
+                      }`}
+                    >
+                      {isSaved ? (
+                        <BookmarkCheck className="h-4 w-4" />
+                      ) : (
+                        <Bookmark className="h-4 w-4" />
+                      )}
+                      <span>{isSaved ? '已收藏生词' : '收藏生词'}</span>
+                    </button>
+                  );
+                })()}
+
                 <button
                   type="button"
                   onClick={() => {
                     void handleMarkUnitRead(wlChapter.id, activeLearnGroup.id, 0);
                     handleWlGoNextGroup();
                   }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/30 hover:bg-emerald-500 transition cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold text-white shadow-lg shadow-emerald-600/30 hover:bg-emerald-500 transition cursor-pointer"
                 >
                   <Check className="h-4 w-4" />
                   <span>
-                    {wlLearnGroupIdx < wlChapter.groups.length - 1
+                    {wlLearnGroupIdx < effectiveLearnGroups.length - 1
                       ? '掌握，下一组'
                       : chapterIndex < navChapters.length - 1
                         ? '掌握，继续下一章'
@@ -3413,36 +3497,147 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
           </footer>
         ))}
 
-      {/* WordLink Learn Settings Modal (synced with GrammarConfusionRoom settings!) */}
-      {wlSettingsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs select-text">
-          <div
-            className={`w-full max-w-md rounded-2xl border p-5 shadow-2xl animate-fade-up ${
-              isLight
-                ? 'border-slate-200 bg-white text-slate-900'
-                : 'border-white/12 bg-[#0d182d] text-slate-100'
-            }`}
+      {/* Reader Typography Modal (Portal + VisualViewport Aligned) */}
+      <RoomModalShell
+        open={typoOpen}
+        onClose={() => setTypoOpen(false)}
+        title="阅读排版设置"
+        icon={<Type className="h-4 w-4 text-blue-500" />}
+        roomBadge="GrammarReadingRoom（词典与攻略阅读房）"
+        isLight={isLight}
+        closeOnBackdrop
+        closeAriaLabel="关闭排版设置"
+        headerExtra={
+          <button
+            type="button"
+            onClick={() => updateTypo(DEFAULT_TYPO)}
+            title="恢复默认排版"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-slate-400 hover:bg-slate-100/10 hover:text-blue-500 cursor-pointer"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200/15">
-              <div className="flex items-center gap-2">
-                <Settings className="h-4 w-4 text-blue-500" />
-                <h3 className="text-base font-extrabold">形近搭子学习设置</h3>
-              </div>
+            <RotateCcw className="h-3 w-3" />
+            重置
+          </button>
+        }
+      >
+        <div className="space-y-4">
+          {/* Font Size Controls */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold">字体大小</span>
+              <span className="font-mono font-bold text-blue-500">{typo.fontSize}px</span>
+            </div>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setWlSettingsOpen(false)}
-                aria-label="关闭设置"
-                className={`rounded-lg p-1.5 transition cursor-pointer ${
+                onClick={() => updateTypo({ fontSize: typo.fontSize - 1 })}
+                disabled={typo.fontSize <= 12}
+                aria-label="减小字号"
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border disabled:opacity-35 cursor-pointer ${
                   isLight
-                    ? 'text-slate-400 hover:bg-slate-100'
-                    : 'text-slate-400 hover:bg-white/10 hover:text-white'
+                    ? 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    : 'border-white/12 bg-white/5 text-slate-200 hover:bg-white/10'
                 }`}
               >
-                <X className="h-4 w-4" />
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <input
+                type="range"
+                min={12}
+                max={26}
+                step={1}
+                aria-label="字体大小滑块"
+                value={typo.fontSize}
+                onChange={(e) => updateTypo({ fontSize: Number(e.target.value) })}
+                className="flex-1 accent-blue-600 cursor-pointer"
+              />
+              <button
+                type="button"
+                onClick={() => updateTypo({ fontSize: typo.fontSize + 1 })}
+                disabled={typo.fontSize >= 26}
+                aria-label="增大字号"
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border disabled:opacity-35 cursor-pointer ${
+                  isLight
+                    ? 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    : 'border-white/12 bg-white/5 text-slate-200 hover:bg-white/10'
+                }`}
+              >
+                <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
+            <div className="grid grid-cols-5 gap-1">
+              {FONT_SIZE_PRESETS.map((p) => (
+                <button
+                  key={p.size}
+                  type="button"
+                  onClick={() => updateTypo({ fontSize: p.size })}
+                  className={`rounded-lg py-1 text-[11px] font-bold transition cursor-pointer ${
+                    typo.fontSize === p.size
+                      ? 'bg-blue-600 text-white'
+                      : isLight
+                        ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        : 'bg-white/6 text-slate-300 hover:bg-white/12'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-            <div className="mt-4 max-h-[62vh] overflow-y-auto pr-0.5 space-y-2.5">
+          {/* Font Family Controls */}
+          <div className="space-y-2">
+            <div className="text-xs font-bold">阅读字体</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {READER_FONT_OPTIONS.map((opt) => {
+                const active = typo.fontFamily === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => updateTypo({ fontFamily: opt.id })}
+                    style={{ fontFamily: opt.stack }}
+                    className={`flex flex-col items-start rounded-xl border px-2.5 py-2 text-left transition cursor-pointer ${
+                      active
+                        ? 'border-blue-500 bg-blue-600/12 text-blue-600 ring-1 ring-blue-500/30'
+                        : isLight
+                          ? 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-blue-300'
+                          : 'border-white/10 bg-white/[0.04] text-slate-200 hover:border-white/25'
+                    }`}
+                  >
+                    <span className="text-xs font-bold">{opt.label}</span>
+                    <span className="text-[10px] opacity-65">{opt.sample}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </RoomModalShell>
+
+      {/* Room Settings Modal (Portal + VisualViewport Aligned + Room ID Badge) */}
+      <RoomModalShell
+        open={wlSettingsOpen}
+        onClose={() => setWlSettingsOpen(false)}
+        title={activeKind === 'wordlink' ? '形近搭子学习设置' : '阅读室设置'}
+        icon={<Settings className="h-4 w-4 text-blue-500" />}
+        roomBadge="GrammarReadingRoom（词典与攻略阅读房）"
+        isLight={isLight}
+        closeAriaLabel="关闭设置"
+        footer={
+          <div className="flex items-center justify-end">
+            <button
+              type="button"
+              onClick={() => setWlSettingsOpen(false)}
+              className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-500 transition cursor-pointer"
+            >
+              完成
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-2.5">
+          {activeKind === 'wordlink' && (
+            <>
               {(
                 [
                   {
@@ -3602,116 +3797,46 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
                 </button>
               </div>
 
-              {/* 无操作弹窗暂停（学习模式生效；阅读/查看模式下置灰禁用并悬浮提示） */}
-              {(() => {
-                const isReadMode = mode === 'read';
-                return (
-                  <div
-                    title={isReadMode ? '阅读/查看模式下此功能不生效' : undefined}
-                    className={`rounded-xl border px-3.5 py-2.5 space-y-2 transition ${
-                      isReadMode
-                        ? isLight
-                          ? 'border-slate-100 bg-slate-100/80 text-slate-400'
-                          : 'border-white/5 bg-white/[0.02] text-slate-500'
-                        : isLight
-                          ? 'border-slate-100 bg-slate-50/80'
-                          : 'border-white/8 bg-white/[0.04]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <Clock
-                            className={`h-3.5 w-3.5 shrink-0 ${
-                              isReadMode ? 'text-slate-400' : 'text-amber-400'
-                            }`}
-                          />
-                          <span className="text-sm font-bold">无操作弹窗暂停</span>
-                          {isReadMode && (
-                            <span
-                              className="group/idletip relative inline-flex items-center"
-                              title="阅读/查看模式下此功能不生效"
-                            >
-                              <AlertCircle className="h-3.5 w-3.5 text-amber-400 cursor-help" />
-                              <span className="pointer-events-none absolute bottom-full left-0 z-40 mb-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity group-hover/idletip:opacity-100 border border-white/10">
-                                阅读/查看模式下此功能不生效
-                              </span>
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          超过设定时间无操作时弹出提示并暂停耗时统计
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        role="switch"
-                        disabled={isReadMode}
-                        aria-disabled={isReadMode}
-                        aria-checked={idleReminderEnabled}
-                        aria-label="无操作弹窗暂停"
-                        onClick={() => {
-                          if (isReadMode) return;
-                          lastActivityRef.current = Date.now();
-                          void onUpdateSettings({ idleReminderEnabled: !idleReminderEnabled });
-                        }}
-                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
-                          isReadMode
-                            ? 'opacity-45 cursor-not-allowed bg-slate-400/50'
-                            : idleReminderEnabled
-                              ? 'bg-blue-600 cursor-pointer'
-                              : isLight
-                                ? 'bg-slate-300 cursor-pointer'
-                                : 'bg-slate-700 cursor-pointer'
-                        }`}
-                      >
-                        <span
-                          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition ${
-                            idleReminderEnabled ? 'translate-x-6' : 'translate-x-1'
-                          }`}
-                        />
-                      </button>
-                    </div>
+              {/* 无操作弹窗暂停（复用共享控件；阅读/查看模式下置灰禁用并悬浮提示） */}
+            </>
+          )}
+              <IdlePauseSettingControl
+                enabled={idleReminderEnabled}
+                minutes={idleReminderMinutes}
+                isLight={isLight}
+                disabledInReadMode={mode === 'read'}
+                onToggle={(nextEnabled) => {
+                  lastActivityRef.current = Date.now();
+                  void onUpdateSettings({ idleReminderEnabled: nextEnabled });
+                }}
+                onChangeMinutes={(min) => {
+                  lastActivityRef.current = Date.now();
+                  void onUpdateSettings({ idleReminderMinutes: min });
+                }}
+              />
 
-                    {idleReminderEnabled && (
-                      <div
-                        className={`flex items-center justify-between gap-2 pt-1 ${
-                          isReadMode ? 'opacity-45 pointer-events-none' : ''
-                        }`}
-                      >
-                        <span className="text-[11px] text-slate-400">挂机超时：</span>
-                        <div className="flex items-center gap-1">
-                          {[1, 3, 5, 10, 15].map((min) => (
-                            <button
-                              key={min}
-                              type="button"
-                              disabled={isReadMode}
-                              onClick={() => {
-                                if (isReadMode) return;
-                                lastActivityRef.current = Date.now();
-                                void onUpdateSettings({ idleReminderMinutes: min });
-                              }}
-                              className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
-                                idleReminderMinutes === min
-                                  ? 'bg-blue-600 text-white'
-                                  : isLight
-                                    ? 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                                    : 'bg-white/8 text-slate-300 hover:bg-white/15'
-                              } ${isReadMode ? 'cursor-not-allowed' : 'cursor-pointer'}`}
-                            >
-                              {min}分
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
+              {onOpenVoiceSettings && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWlSettingsOpen(false);
+                    onOpenVoiceSettings();
+                  }}
+                  className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-bold transition cursor-pointer ${
+                    isLight
+                      ? 'border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-100'
+                      : 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Volume2 className="h-4 w-4" />
+                    <span>全局朗读发音与声源配置</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              )}
         </div>
-      )}
+      </RoomModalShell>
 
       {/* Image Lightbox Modal for PrepEdu Diagrams */}
       {lightboxImg && (
@@ -3738,6 +3863,7 @@ export const GrammarReadingRoom: React.FC<GrammarReadingRoomProps> = ({
         data={wordPopover}
         accent={settings.accent}
         speed={settings.ttsSpeed}
+        isLight={isLight}
         onClose={() => setWordPopover(null)}
       />
 

@@ -1,0 +1,696 @@
+{
+  "courseId": "article-academic-advanced",
+  "articles": [
+    {
+      "id": "adv-1",
+      "orderIndex": 1,
+      "title": "The Paradox of Infinite Choice",
+      "titleCn": "无限选择的悖论",
+      "articleStyle": "passage",
+      "topicTag": "心理经济",
+      "wordCount": 274,
+      "summaryCn": "剖析「选择越多越自由」的现代直觉为何常在消费与职业决策中适得其反，探讨「满足型决策者」如何摆脱决策瘫痪与事后懊悔。",
+      "paragraphs": [
+        {
+          "id": "adv-1-p1",
+          "sentences": [
+            {
+              "id": "adv-1-s1",
+              "en": "Modern consumer culture rests on a persuasive assumption: expanding the number of available options automatically expands human freedom and satisfaction.",
+              "cn": "现代消费文化建立在一个极具说服力的假设之上：可选项越多，人类的自由度与满意度就必然越高。"
+            },
+            {
+              "id": "adv-1-s2",
+              "en": "Whether we are selecting a streaming film, a career path, or a bottle of olive oil, abundance is routinely celebrated as an indisputable good.",
+              "cn": "无论我们是在挑一部流媒体电影、一条职业路径，还是一瓶橄榄油，选择丰富总被视作毋庸置疑的好事。"
+            }
+          ]
+        },
+        {
+          "id": "adv-1-p2",
+          "sentences": [
+            {
+              "id": "adv-1-s3",
+              "en": "Yet behavioral economists have repeatedly demonstrated that beyond a modest threshold, additional options can trigger decision paralysis rather than delight.",
+              "cn": "然而，行为经济学家反复证明：一旦超过适度阈值，多出来的选项往往不会带来愉悦，反而会诱发「决策瘫痪」。"
+            },
+            {
+              "id": "adv-1-s4",
+              "en": "In one classic field experiment, shoppers confronted with twenty-four jam varieties paused to sample more frequently than those shown six, yet they were dramatically less likely to actually buy a jar.",
+              "cn": "在一项经典的实地实验中，面对二十四种果酱的顾客虽然更频繁地驻足试吃，但最终真正买下一罐的比例却远低于只看到六种果酱的顾客。"
+            },
+            {
+              "id": "adv-1-s5",
+              "en": "Even when we do commit, abundant alternatives heighten anticipated regret: every unchosen option lingers in the imagination as a potentially superior life we forfeited.",
+              "cn": "即便我们终于做出决定，海量备选方案也会放大预期懊悔：每一个没被选中的选项，都会在脑海里盘旋成一种「或许更美好却被错过的可能」。"
+            }
+          ]
+        },
+        {
+          "id": "adv-1-p3",
+          "sentences": [
+            {
+              "id": "adv-1-s6",
+              "en": "Researchers distinguish between 'maximizers', who exhaust themselves searching for the objectively perfect outcome, and 'satisficers', who define clear standards and stop once an option meets them.",
+              "cn": "研究者区分了两类人：精疲力竭追求客观完美结果的「最大化者」，以及先定好清晰标准、找到达标项便果断止步的「满足型决策者」。"
+            },
+            {
+              "id": "adv-1-s7",
+              "en": "While maximizers occasionally secure slightly better external results, satisficers consistently report higher peace of mind and lasting contentment.",
+              "cn": "尽管最大化者偶尔能拿到略优的外在结果，但满足型决策者始终享有更平静的心境与更持久的幸福感。"
+            },
+            {
+              "id": "adv-1-s8",
+              "en": "In an age of endless menus, wisdom often lies not in comparing every possibility, but in knowing what counts as genuinely enough.",
+              "cn": "在一个菜单永无止境的时代，真正的智慧往往不在于穷尽比较每一种可能，而在于知道什么才算真正足够。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "adv-1-q1",
+          "type": "detail",
+          "question": "What happened in the classic jam field experiment?",
+          "options": ["Shoppers with twenty-four choices bought far more jars", "Shoppers with twenty-four choices tasted more often but bought much less frequently", "Shoppers with six choices refused to taste any samples", "Both groups purchased the exact same number of jars"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-1-s4",
+          "explanationCn": "第四句说明面对 24 种果酱的顾客更爱试吃，但真正掏钱购买的概率却大幅低于 6 种组。"
+        },
+        {
+          "id": "adv-1-q2",
+          "type": "detail",
+          "question": "How do abundant alternatives affect people even after they make a choice?",
+          "options": ["They make people forget unchosen items immediately", "They strengthen regret by making unchosen options seem potentially better", "They always lower product prices", "They help shoppers build faster habits"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-1-s5",
+          "explanationCn": "第五句指出丰富的备选项会放大懊悔，让未选中的方案在想象中变成被错过的更优解。"
+        },
+        {
+          "id": "adv-1-q3",
+          "type": "vocab",
+          "question": "In the context of paragraph 3, what is a 'satisficer'?",
+          "options": ["Someone who settles for the cheapest item regardless of quality", "Someone who compares every option before deciding", "Someone who sets clear criteria and chooses the first option that meets them", "Someone who lets others make every decision"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "adv-1-s6",
+          "explanationCn": "第六句明确定义 satisficers 为「先设定清晰标准，一旦某选项达标就停止搜索的人」。"
+        },
+        {
+          "id": "adv-1-q4",
+          "type": "paraphrase",
+          "question": "Which statement best paraphrases 'additional options can trigger decision paralysis'?",
+          "options": ["Extra choices can overwhelm people so they struggle to decide at all", "Having more items guarantees faster checkout times", "Consumers enjoy comparing twenty options every morning", "Limited choices prevent people from learning"],
+          "answerIndex": 0,
+          "evidenceSentenceId": "adv-1-s3",
+          "explanationCn": "trigger decision paralysis 即「使人不知所措、难以做出决定（决策瘫痪）」。"
+        },
+        {
+          "id": "adv-1-q5",
+          "type": "main",
+          "question": "What is the author's overarching conclusion in the essay?",
+          "options": ["Supermarkets should legally limit jam flavors to six", "Maximizers always achieve happier lives than satisficers", "Recognizing what is 'enough' brings greater well-being than chasing endless options", "Modern streaming platforms have ruined human freedom"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "adv-1-s8",
+          "explanationCn": "末句总结全文：在无限选择的时代，认清「何为足够」比穷尽比较所有选项更能带来持久幸福。"
+        }
+      ]
+    },
+    {
+      "id": "adv-2",
+      "orderIndex": 2,
+      "title": "Urban Trees and the Architecture of Calm",
+      "titleCn": "城市行道树与宁静的建筑学",
+      "articleStyle": "passage",
+      "topicTag": "城市生态",
+      "wordCount": 278,
+      "summaryCn": "从生态降温、雨水滞留与心理恢复三个维度，解析城市树木为何不应被视为可有可无的装饰，而是现代高密度城市的核心基础设施。",
+      "paragraphs": [
+        {
+          "id": "adv-2-p1",
+          "sentences": [
+            {
+              "id": "adv-2-s1",
+              "en": "When municipal budgets tighten, street trees are frequently dismissed as cosmetic luxuries—pleasant to look at, yet secondary to roads, bridges, and fiber-optic cables.",
+              "cn": "每当市政预算收紧，街道树木常常被轻描淡写地当成表面装饰——看着赏心悦目，却远不如道路、桥梁和光纤重要。"
+            },
+            {
+              "id": "adv-2-s2",
+              "en": "A growing body of urban ecology research, however, suggests that mature tree canopies function as indispensable civic infrastructure.",
+              "cn": "然而，越来越多的城市生态研究指出，成熟树冠实际上承担着不可或缺的城市基础设施功能。"
+            }
+          ]
+        },
+        {
+          "id": "adv-2-p2",
+          "sentences": [
+            {
+              "id": "adv-2-s3",
+              "en": "During intense summer heatwaves, shaded avenues can stay up to five degrees Celsius cooler than exposed asphalt streets only two blocks away.",
+              "cn": "在酷热夏季热浪期间，绿树成荫的大道温度可比仅隔两个街区的裸露柏油路低上多达五摄氏度。"
+            },
+            {
+              "id": "adv-2-s4",
+              "en": "Through both direct shade and evapotranspiration, urban foliage measurably reduces household air-conditioning demand and relieves strain on power grids.",
+              "cn": "借助直接遮阴与蒸腾散热作用，城市绿植能显著降低家庭空调负荷，缓解电网压力。"
+            },
+            {
+              "id": "adv-2-s5",
+              "en": "Beneath the pavement, root systems and permeable soil beds act like living sponges, slowing heavy storm runoff before it overwhelms drainage tunnels.",
+              "cn": "而在路面之下，树根与透水土层宛如活体海绵，在暴雨径流冲垮排水管网之前将其有效减缓吸收。"
+            }
+          ]
+        },
+        {
+          "id": "adv-2-p3",
+          "sentences": [
+            {
+              "id": "adv-2-s6",
+              "en": "Equally compelling are the psychological effects documented across dense metropolitan neighborhoods.",
+              "cn": "同样令人信服的，是高密度大都市社区里被反复记录的心理修复效应。"
+            },
+            {
+              "id": "adv-2-s7",
+              "en": "Residents who can see greenery from their windows or walk beneath leafy canopies exhibit lower stress hormones and faster recovery from mental fatigue.",
+              "cn": "推窗见绿或在树荫下步行的居民，其压力激素水平更低，从脑力疲劳中恢复的速度也更快。"
+            },
+            {
+              "id": "adv-2-s8",
+              "en": "Far from being an ornament added after construction ends, living shade belongs at the blueprint stage of every resilient city.",
+              "cn": "绝非竣工后顺手添上的点缀，有生命的绿荫理应从蓝图阶段就写入每一座韧性城市的规划之中。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "adv-2-q1",
+          "type": "detail",
+          "question": "How are street trees often unfairly viewed when city budgets get tight?",
+          "options": ["As dangerous obstacles to traffic", "As cosmetic luxuries less vital than roads or cables", "As more expensive than building bridges", "As useful only during winter storms"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-2-s1",
+          "explanationCn": "第一句指出预算吃紧时，树木常被视作次于道路桥梁的「表面装饰（cosmetic luxuries）」。"
+        },
+        {
+          "id": "adv-2-q2",
+          "type": "detail",
+          "question": "How much cooler can shaded avenues be compared to nearby exposed asphalt streets?",
+          "options": ["Up to one degree Celsius", "Up to two degrees Celsius", "Up to five degrees Celsius", "Up to fifteen degrees Celsius"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "adv-2-s3",
+          "explanationCn": "第三句明确给出数据：低多达五摄氏度（up to five degrees Celsius cooler）。"
+        },
+        {
+          "id": "adv-2-q3",
+          "type": "detail",
+          "question": "How do urban trees help during heavy rainstorms?",
+          "options": ["Their leaves block rain from touching roofs", "Their roots and soil slow storm runoff like sponges", "They pump water back into city rivers", "They prevent asphalt from freezing"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-2-s5",
+          "explanationCn": "第五句把根系与透水土层比作活体海绵（living sponges），在排水系统过载前延缓暴雨径流。"
+        },
+        {
+          "id": "adv-2-q4",
+          "type": "vocab",
+          "question": "What does 'indispensable' mean in paragraph 1?",
+          "options": ["Easy to replace", "Absolutely essential", "Temporarily popular", "Surprisingly fragile"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-2-s2",
+          "explanationCn": "indispensable 意为「不可或缺的、至关重要的（absolutely essential）」。"
+        },
+        {
+          "id": "adv-2-q5",
+          "type": "inference",
+          "question": "What policy change would the author most strongly support?",
+          "options": ["Planting trees only after all highways and malls are built", "Integrating tree corridors early into city engineering plans", "Replacing public parks with underground drainage tunnels", "Limiting urban trees strictly to wealthy districts"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-2-s8",
+          "explanationCn": "末句呼吁把绿荫放进韧性城市的蓝图规划阶段（at the blueprint stage），而非事后装饰。"
+        }
+      ]
+    },
+    {
+      "id": "adv-3",
+      "orderIndex": 3,
+      "title": "What Automation Means for Human Craftsmanship",
+      "titleCn": "自动化时代对人类匠心的真正意义",
+      "articleStyle": "passage",
+      "topicTag": "科技人文",
+      "wordCount": 276,
+      "summaryCn": "回顾工业机械化与当代智能工具的演进，提出自动化并不会消灭匠心，反而让品味、判断力与注入人情味的细微雕琢变得愈发珍贵。",
+      "paragraphs": [
+        {
+          "id": "adv-3-p1",
+          "sentences": [
+            {
+              "id": "adv-3-s1",
+              "en": "Every wave of automation provokes an understandable fear that human skill is about to become obsolete.",
+              "cn": "每一轮自动化浪潮都会激起一种可以理解的担忧：人类技艺是否即将沦为过时之物。"
+            },
+            {
+              "id": "adv-3-s2",
+              "en": "When industrial looms mechanized weaving and software later automated routine drafting, critics predicted the disappearance of careful craftsmanship.",
+              "cn": "当工业织布机实现纺织机械化、当软件后来接管常规制图时，评论者都曾预言潜心打磨的匠艺终将消亡。"
+            }
+          ]
+        },
+        {
+          "id": "adv-3-p2",
+          "sentences": [
+            {
+              "id": "adv-3-s3",
+              "en": "History, however, reveals a more nuanced pattern: automation rarely erases craft; instead, it shifts where human effort adds the greatest value.",
+              "cn": "然而历史呈现出一种更微妙的规律：自动化很少抹去匠心，而是重新转移了人类精力最能创造价值的环节。"
+            },
+            {
+              "id": "adv-3-s4",
+              "en": "Once speed and baseline precision become cheap and abundant, generic output loses its appeal almost overnight.",
+              "cn": "一旦速度与基础精度变得廉价而唾手可得，千篇一律的平庸产出几乎会在一夜之间失去吸引力。"
+            },
+            {
+              "id": "adv-3-s5",
+              "en": "What rises in value is editorial judgment—knowing what to leave out, recognizing subtle context, and taking responsibility for whether a piece truly serves its audience.",
+              "cn": "真正升值的是甄别与取舍的判断力——懂得该删去什么、体察细微语境，并对作品是否真正服务受众负起责任。"
+            }
+          ]
+        },
+        {
+          "id": "adv-3-p3",
+          "sentences": [
+            {
+              "id": "adv-3-s6",
+              "en": "Consider how photography did not destroy painting; freed from merely copying appearances, painters explored light, emotion, and abstraction.",
+              "cn": "不妨想想摄影并没有摧毁绘画；摆脱单纯临摹外形的负担后，画家转而探索光影、情感与抽象表达。"
+            },
+            {
+              "id": "adv-3-s7",
+              "en": "Similarly, modern intelligent tools can absorb repetitive preparation, leaving thoughtful practitioners more room to refine voice, structure, and human warmth.",
+              "cn": "同理，现代智能工具可以承接重复性的前期准备，让善于思考的从业者有更多空间打磨风格、结构与人的温度。"
+            },
+            {
+              "id": "adv-3-s8",
+              "en": "In a world flooded with instant approximations, deliberate human care becomes not a relic of the past, but an unmistakable signature.",
+              "cn": "在一个充斥着速成近似品的世界里，审慎而用心的人类雕琢绝非过去的遗迹，而是无可替代的鲜明印记。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "adv-3-q1",
+          "type": "detail",
+          "question": "According to the passage, what happens to generic output once automation makes speed cheap?",
+          "options": ["It becomes a rare collector's item", "It loses its appeal very quickly", "It replaces all forms of fine art", "It requires much longer training"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-3-s4",
+          "explanationCn": "第四句说明当速度与基础精度变得廉价，千篇一律的平庸产出几乎一夜之间失去吸引力（loses its appeal almost overnight）。"
+        },
+        {
+          "id": "adv-3-q2",
+          "type": "detail",
+          "question": "Which human quality rises in value in an automated world according to paragraph 2?",
+          "options": ["Typing speed", "Memorizing technical manuals", "Editorial judgment and contextual awareness", "Producing the largest volume of drafts"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "adv-3-s5",
+          "explanationCn": "第五句点出升值的是「编辑判断力（editorial judgment）」、语境洞察与对受众的责任感。"
+        },
+        {
+          "id": "adv-3-q3",
+          "type": "detail",
+          "question": "Why does the author mention photography and painting?",
+          "options": ["To argue that painting is less realistic than photography", "To show how new technology can free an art form to evolve in deeper directions", "To prove that museums prefer photographs today", "To warn that cameras ended visual careers"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-3-s6",
+          "explanationCn": "第六句以摄影解放绘画转向光影与情感为例，类比新技术能释放创作者去追求更深层的表达。"
+        },
+        {
+          "id": "adv-3-q4",
+          "type": "vocab",
+          "question": "What does 'obsolete' mean in the opening sentence?",
+          "options": ["Outdated and no longer useful", "Highly respected worldwide", "Difficult to measure", "Rapidly expanding"],
+          "answerIndex": 0,
+          "evidenceSentenceId": "adv-3-s1",
+          "explanationCn": "obsolete 意为「过时的、被淘汰的（outdated and no longer useful）」。"
+        },
+        {
+          "id": "adv-3-q5",
+          "type": "main",
+          "question": "Which title would best serve as an alternative summary for this essay?",
+          "options": ["Why Intelligent Tools Should Be Regulated Strictly", "How Automation Elevates Taste and Intentional Craft", "The End of Traditional Weaving and Design", "Why Instant Drafts Outperform Human Writers"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-3-s8",
+          "explanationCn": "文章核心观点是自动化不会毁掉匠心，反而凸显品味、判断力与用心雕琢的价值。"
+        }
+      ]
+    },
+    {
+      "id": "adv-4",
+      "orderIndex": 4,
+      "title": "Why Silence Is Becoming a Modern Luxury",
+      "titleCn": "为什么安静正在成为一种现代奢侈品",
+      "articleStyle": "passage",
+      "topicTag": "演讲随笔",
+      "wordCount": 272,
+      "summaryCn": "一篇演讲风格随笔，反思无处不在的引擎声、耳机声流与屏幕提示如何压缩人类内心的静默空间，呼吁主动为大脑留出无刺激的留白时刻。",
+      "paragraphs": [
+        {
+          "id": "adv-4-p1",
+          "sentences": [
+            {
+              "id": "adv-4-s1",
+              "en": "Pause for a moment and listen closely to the room you are sitting in right now.",
+              "cn": "此刻不妨停顿片刻，仔细聆听你正身处的房间。"
+            },
+            {
+              "id": "adv-4-s2",
+              "en": "Even indoors, modern life hums with an unbroken chorus of cooling fans, distant traffic, elevator chimes, and the soft buzz of pocket notifications.",
+              "cn": "即便身在室内，现代生活也终日回荡着永不停歇的合唱：散热风扇、远处车流、电梯提示音，以及口袋里手机微弱的震动嗡鸣。"
+            },
+            {
+              "id": "adv-4-s3",
+              "en": "And whenever external noise finally subsides, most of us instinctively reach for earbuds to fill the gap with podcasts, playlists, or short videos.",
+              "cn": "而每当外界噪音好不容易平息，我们中的大多数人又会本能地戴上耳机，用播客、歌单或短视频把空白填满。"
+            }
+          ]
+        },
+        {
+          "id": "adv-4-p2",
+          "sentences": [
+            {
+              "id": "adv-4-s4",
+              "en": "Neuroscientists warn that this relentless stream of input denies the brain a vital state known as the default mode network.",
+              "cn": "神经科学家警告说，这种永不间断的信息输入流剥夺了大脑一种至关重要的状态——「默认模式网络」。"
+            },
+            {
+              "id": "adv-4-s5",
+              "en": "Far from being idle, the brain during quiet, unstimulated moments consolidates memories, links unrelated ideas, and processes lingering emotions.",
+              "cn": "在安静无刺激的时刻，大脑绝非在偷懒闲置，而是在巩固记忆、连接看似无关的灵感，并消化积压的情绪。"
+            },
+            {
+              "id": "adv-4-s6",
+              "en": "That is precisely why breakthrough solutions so often arrive in the shower or halfway through a quiet walk rather than during a frantic meeting.",
+              "cn": "正因如此，突破性的灵感往往在淋浴时或安静散步途中降临，而不是在焦头烂额的会议里出现。"
+            }
+          ]
+        },
+        {
+          "id": "adv-4-p3",
+          "sentences": [
+            {
+              "id": "adv-4-s7",
+              "en": "Reclaiming silence does not demand a silent retreat in the mountains.",
+              "cn": "重新赢回安静，并不需要去深山里参加静修营。"
+            },
+            {
+              "id": "adv-4-s8",
+              "en": "Simply walking to the station without headphones, or drinking morning tea before opening a single screen, can reopen a spacious inner room that noise quietly stole from us.",
+              "cn": "仅仅是不戴耳机走到车站，或者在点亮任何一块屏幕前先安静喝杯早茶，就足以重新推开那扇被喧嚣悄悄偷走的内心宽敞之门。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "adv-4-q1",
+          "type": "detail",
+          "question": "What do most people instinctively do when external noise finally stops?",
+          "options": ["Take a short nap", "Put on earbuds to consume audio or video", "Open all the windows", "Write down their thoughts"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-4-s3",
+          "explanationCn": "第三句指出外界一安静，人们就本能地拿耳机用播客、音乐或短视频填满空白。"
+        },
+        {
+          "id": "adv-4-q2",
+          "type": "detail",
+          "question": "What does the brain actually do during quiet, unstimulated moments?",
+          "options": ["It shuts down memory storage", "It consolidates memories, connects ideas, and processes emotions", "It produces higher anxiety", "It forgets recent meetings"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-4-s5",
+          "explanationCn": "第五句说明安静时刻大脑正忙于巩固记忆、串联灵感与处理情绪。"
+        },
+        {
+          "id": "adv-4-q3",
+          "type": "inference",
+          "question": "Why do creative breakthroughs often happen in the shower according to the speaker?",
+          "options": ["Warm water increases reading speed", "People rarely receive digital interruptions there, letting the default mode network work", "Showers usually happen right after meetings", "Background music sounds clearer in bathrooms"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-4-s6",
+          "explanationCn": "承接第 4–6 句，淋浴或安静散步时没有持续信息轰炸，大脑的默认模式网络得以自然串联灵感。"
+        },
+        {
+          "id": "adv-4-q4",
+          "type": "vocab",
+          "question": "In paragraph 1, what does 'subsides' mean?",
+          "options": ["Grows louder and sharper", "Becomes quieter or less intense", "Spreads across the city", "Starts unexpectedly"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-4-s3",
+          "explanationCn": "subside 意为「平息、减弱、消退（becomes quieter or less intense）」。"
+        },
+        {
+          "id": "adv-4-q5",
+          "type": "main",
+          "question": "What practical advice closes the speech?",
+          "options": ["Move permanently to a quiet mountain village", "Throw away smartphones and headphones", "Build small, everyday pockets of headphone-free and screen-free quiet", "Listen exclusively to educational podcasts while walking"],
+          "answerIndex": 2,
+          "evidenceSentenceId": "adv-4-s8",
+          "explanationCn": "末句提倡用日常微习惯（不戴耳机步行、开屏前先喝茶）重拾零碎而珍贵的静默留白。"
+        }
+      ]
+    },
+    {
+      "id": "adv-5",
+      "orderIndex": 5,
+      "title": "Reimagining Public Libraries for a Digital Century",
+      "titleCn": "数字时代公共图书馆的华丽转身",
+      "articleStyle": "passage",
+      "topicTag": "社会观察",
+      "wordCount": 274,
+      "summaryCn": "回应「电子书与搜索引擎会淘汰图书馆」的质疑，展现现代公共图书馆如何转型为无需消费门槛的社区学习与数字平权枢纽。",
+      "paragraphs": [
+        {
+          "id": "adv-5-p1",
+          "sentences": [
+            {
+              "id": "adv-5-s1",
+              "en": "At the dawn of the smartphone era, many commentators assumed that public libraries were destined to become dusty monuments to print.",
+              "cn": "在智能手机时代黎明之初，许多评论家曾断定公共图书馆注定沦为纸质书时代的积灰纪念碑。"
+            },
+            {
+              "id": "adv-5-s2",
+              "en": "Why maintain vast brick-and-mortar buildings, skeptics asked, when millions of articles and e-books can be summoned from a pocket screen in seconds?",
+              "cn": "质疑者问道：既然口袋里的屏幕几秒钟就能调出数百万篇文章和电子书，为何还要维护庞大的实体建筑？"
+            }
+          ]
+        },
+        {
+          "id": "adv-5-p2",
+          "sentences": [
+            {
+              "id": "adv-5-s3",
+              "en": "Two decades later, thriving municipal libraries across the globe have thoroughly overturned that prediction.",
+              "cn": "二十年过去，全球蓬勃发展的市政图书馆彻底推翻了这一预言。"
+            },
+            {
+              "id": "adv-5-s4",
+              "en": "While book lending remains central, forward-looking libraries have evolved into civic living rooms offering high-speed internet, tool lending, language circles, and quiet study rooms.",
+              "cn": "尽管图书借阅仍是核心，但富有远见的图书馆已经演变为「城市客厅」，提供高速网络、工具借用、语言角和安静自习室。"
+            },
+            {
+              "id": "adv-5-s5",
+              "en": "Perhaps most remarkably, a public library is one of the last indoor spaces in modern cities where anyone may stay for hours without being expected to buy anything.",
+              "cn": "或许最难能可贵的是，公共图书馆是现代城市中硕果仅存的室内空间之一：任何人都能停留数小时，却完全不需要为消费买单。"
+            }
+          ]
+        },
+        {
+          "id": "adv-5-p3",
+          "sentences": [
+            {
+              "id": "adv-5-s6",
+              "en": "In an economy where social spaces increasingly require a coffee receipt or a membership fee, that zero-cost welcome performs vital democratic work.",
+              "cn": "在一个社交空间越来越需要咖啡小票或会员费的经济环境里，这种零门槛的接纳发挥着至关重要的公共平等作用。"
+            },
+            {
+              "id": "adv-5-s7",
+              "en": "Students preparing for exams, retired neighbors reading newspapers, and newcomers learning a second language all share the same long wooden tables.",
+              "cn": "备考的学生、看报的退休老人和学习第二语言的新移民，都在同一张长木桌旁共享空间。"
+            },
+            {
+              "id": "adv-5-s8",
+              "en": "Rather than competing with the internet, modern libraries supply the physical trust and shared belonging that screens alone cannot manufacture.",
+              "cn": "现代图书馆并非在与互联网竞争，而是在提供仅靠屏幕无法制造的线下信任与公共归属感。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "adv-5-q1",
+          "type": "detail",
+          "question": "Why did skeptics predict the decline of public libraries twenty years ago?",
+          "options": ["Because printed books became too expensive to ship", "Because smartphones and e-books offered instant access to massive information", "Because cities ran out of land for new buildings", "Because students stopped preparing for exams"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-5-s2",
+          "explanationCn": "第 1–2 句提到智能手机时代到来，人们以为口袋屏幕秒查海量文献会让实体图书馆失去存在意义。"
+        },
+        {
+          "id": "adv-5-q2",
+          "type": "detail",
+          "question": "Which service is mentioned as part of how modern libraries have evolved?",
+          "options": ["Free hotel rooms for travelers", "Tool lending and language circles", "Private banking advice", "Paid coffee subscriptions"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-5-s4",
+          "explanationCn": "第四句列举了高速网络、工具借用（tool lending）、语言角（language circles）和安静自习室。"
+        },
+        {
+          "id": "adv-5-q3",
+          "type": "detail",
+          "question": "What makes public libraries almost unique among modern indoor city spaces?",
+          "options": ["They stay open twenty-four hours a day", "People can spend hours there without being expected to spend money", "They ban smartphones completely", "They only admit local university students"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-5-s5",
+          "explanationCn": "第五句指出公共图书馆是城市中极少数无需消费也能自由久留的室内空间。"
+        },
+        {
+          "id": "adv-5-q4",
+          "type": "paraphrase",
+          "question": "What does 'overturned that prediction' mean in paragraph 2?",
+          "options": ["Proved the earlier forecast wrong", "Confirmed the original warning", "Delayed the change for ten years", "Copied the exact forecast"],
+          "answerIndex": 0,
+          "evidenceSentenceId": "adv-5-s3",
+          "explanationCn": "overturn a prediction 意为「推翻了先前的预言、证明其是错误的」。"
+        },
+        {
+          "id": "adv-5-q5",
+          "type": "main",
+          "question": "According to the conclusion, what do modern libraries provide that screens alone cannot?",
+          "options": ["Faster wireless download speeds", "Physical trust and a shared sense of community belonging", "Cheaper textbook discounts", "Larger digital advertising boards"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-5-s8",
+          "explanationCn": "末句点明：图书馆提供的是仅靠屏幕无法生成的线下信任与公共归属感（physical trust and shared belonging）。"
+        }
+      ]
+    },
+    {
+      "id": "adv-6",
+      "orderIndex": 6,
+      "title": "Roundtable: Does Speed Always Equal Progress?",
+      "titleCn": "圆桌对谈：速度总是等同于进步吗？（双人深度对谈）",
+      "articleStyle": "dialogue",
+      "topicTag": "思辨对谈",
+      "wordCount": 284,
+      "summaryCn": "科技记者 Hannah 与建筑史学者 Julian 的深度对话，辩证探讨「更快是否永远更好」，并提出「区分工具效率与体验深度」的判断框架。",
+      "speakers": [
+        { "name": "Hannah", "roleCn": "科技记者", "gender": "female", "accent": "us" },
+        { "name": "Julian", "roleCn": "建筑史学者", "gender": "male", "accent": "uk" }
+      ],
+      "paragraphs": [
+        {
+          "id": "adv-6-p1",
+          "sentences": [
+            {
+              "id": "adv-6-s1",
+              "speaker": "Hannah",
+              "en": "Julian, you recently argued that modern society confuses acceleration with progress. Isn't faster delivery, faster travel, and faster communication clearly improving our lives?",
+              "cn": "Julian，你最近提出「现代社会把加速混同于进步」。但更快的物流、出行和通信，难道不是实实在在改善了我们的生活吗？"
+            },
+            {
+              "id": "adv-6-s2",
+              "speaker": "Julian",
+              "en": "Don't get me wrong, Hannah—I am deeply grateful for rapid ambulances, instant translations, and reliable high-speed rail. Speed is magnificent when it eliminates unnecessary friction.",
+              "cn": "别误会，Hannah——我非常感激疾驰的救护车、即时翻译和可靠的高铁。当速度消除的是无谓阻滞时，它无比美妙。"
+            },
+            {
+              "id": "adv-6-s3",
+              "speaker": "Hannah",
+              "en": "Then where does the trouble begin?",
+              "cn": "那问题是从哪里开始的呢？"
+            }
+          ]
+        },
+        {
+          "id": "adv-6-p2",
+          "sentences": [
+            {
+              "id": "adv-6-s4",
+              "speaker": "Julian",
+              "en": "Trouble begins when we apply the logic of efficiency to domains that only flourish through time—such as mastering a craft, building neighborhood trust, or digesting a challenging book.",
+              "cn": "问题在于，我们把效率至上的逻辑套用到了那些必须靠时间沉淀才能绽放的领域——比如精进一门手艺、建立邻里信任，或是消化一本有深度的书。"
+            },
+            {
+              "id": "adv-6-s5",
+              "speaker": "Hannah",
+              "en": "That resonates. People listen to audiobooks at double speed just to tick them off a list, yet barely remember a single argument a week later.",
+              "cn": "这很有共鸣。有人用两倍速听有声书，只为赶紧在清单上打勾，可一周后却几乎记不住里面任何一个核心论点。"
+            },
+            {
+              "id": "adv-6-s6",
+              "speaker": "Julian",
+              "en": "Precisely! In architecture too, a building designed solely for the fastest construction cycle often ages poorly and feels alienating within ten years.",
+              "cn": "正是如此！在建筑领域也是这样，一座只追求最快工期建成的房子，往往老旧得很快，十年内就会让人倍感疏离。"
+            },
+            {
+              "id": "adv-6-s7",
+              "speaker": "Hannah",
+              "en": "So your standard isn't 'slow is always superior to fast', but rather asking what the saved time is actually for?",
+              "cn": "所以你的标准并不是「慢永远胜过快」，而是反问：省下来的时间究竟用在了哪里？"
+            },
+            {
+              "id": "adv-6-s8",
+              "speaker": "Julian",
+              "en": "Exactly. True progress uses speed to clear away drudgery, so we can afford to be unhurried about the things that actually give life depth.",
+              "cn": "完全正确。真正的进步，是用速度扫清繁琐劳苦，好让我们有资本在真正赋予生命深度的事情上从容不迫。"
+            }
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "adv-6-q1",
+          "type": "detail",
+          "question": "When does Julian consider speed to be genuinely valuable?",
+          "options": ["When it replaces reading full books", "When it removes unnecessary friction, like ambulances or high-speed rail", "When it halves the lifespan of city buildings", "When it helps people double their daily meetings"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-6-s2",
+          "explanationCn": "第二句 Julian 明确肯定救护车、即时翻译与高铁：当速度消除的是无谓阻滞（eliminates unnecessary friction）时非常美妙。"
+        },
+        {
+          "id": "adv-6-q2",
+          "type": "detail",
+          "question": "What example does Hannah give of misusing speed in daily life?",
+          "options": ["Driving too quickly on country roads", "Listening to audiobooks at double speed and soon forgetting their ideas", "Ordering coffee on a mobile app", "Sending short emails to colleagues"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-6-s5",
+          "explanationCn": "第五句 Hannah 举例：有人两倍速刷有声书打卡，一周后却记不住任何核心论点。"
+        },
+        {
+          "id": "adv-6-q3",
+          "type": "detail",
+          "question": "What criticism does Julian make about buildings designed solely for the fastest construction?",
+          "options": ["They cost ten times more to heat", "They often age poorly and feel alienating within a decade", "They cannot survive modern earthquakes", "They are banned in historic districts"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-6-s6",
+          "explanationCn": "第六句 Julian 指出一味追求最快工期的建筑容易老化且十年内就让人觉得疏离（ages poorly and feels alienating）。"
+        },
+        {
+          "id": "adv-6-q4",
+          "type": "vocab",
+          "question": "What does 'drudgery' mean in Julian's closing statement?",
+          "options": ["Creative artistic passion", "Dull, repetitive, tiring work", "Long weekend holidays", "Expensive architectural materials"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-6-s8",
+          "explanationCn": "drudgery 意为「枯燥乏味、重复劳累的苦差事」。"
+        },
+        {
+          "id": "adv-6-q5",
+          "type": "main",
+          "question": "How do Hannah and Julian finally define true progress?",
+          "options": ["Rejecting all fast modern technology", "Using efficiency to remove tedious chores so meaningful pursuits can unfold unhurriedly", "Maximizing speed across every area of human life", "Measuring success purely by how many tasks are completed each week"],
+          "answerIndex": 1,
+          "evidenceSentenceId": "adv-6-s8",
+          "explanationCn": "末句点题：真正的进步是用效率扫除繁杂劳苦，把省出的时间留给值得从容体验的人生深度。"
+        }
+      ]
+    }
+  ]
+}

@@ -4,8 +4,12 @@ export interface WorkersAIBinding {
 
 export interface Env {
   DB: D1Database;
+  TTS_BUCKET?: R2Bucket;
   AI?: WorkersAIBinding;
   ACCESS_PASSCODE?: string;
+  SETTINGS_ENCRYPTION_KEY?: string;
+  ENEN_TTS_ORIGIN?: string;
+  ENEN_TTS_TOKEN?: string;
 }
 
 export type SyntacticRole =
@@ -113,14 +117,52 @@ export type TypingSfxStyle =
   | 'blue'
   | 'brown';
 
+export interface AIProviderCredential {
+  apiKey: string;
+  baseUrl?: string;
+  model?: string;
+}
+
+export type EnenTtsNodeId = 'r2' | 'remote' | 'local';
+
+export interface EnenTtsChainItem {
+  id: EnenTtsNodeId;
+  enabled: boolean;
+}
+
+export interface SecretMeta {
+  aiApiKey: boolean;
+  openaiTtsKey: boolean;
+  azureSpeechKey: boolean;
+  enenRemoteTtsToken: boolean;
+  aiProviders: Partial<Record<AIProviderId, boolean>>;
+  encryptionActive: boolean;
+}
+
+export const DEFAULT_ENEN_TTS_CHAIN: EnenTtsChainItem[] = [
+  { id: 'r2', enabled: true },
+  { id: 'remote', enabled: true },
+  { id: 'local', enabled: true },
+];
+
 export interface AppSettingsData {
   theme: 'dark' | 'light';
   accent: 'us' | 'uk';
-  ttsEngine: 'browser' | 'free-cloud' | 'cloudflare-aura' | 'openai' | 'azure' | 'free';
+  ttsEngine: 'browser' | 'free-cloud' | 'cloudflare-aura' | 'local-clone' | 'openai' | 'azure' | 'free';
   browserVoiceName: string;
   cloudVoiceId: string;
+  localTtsUrl: string;
+  ttsAllowFallback: boolean;
+  enenRemoteTtsUrl: string;
+  enenRemoteTtsToken: string;
+  enenTtsChain: EnenTtsChainItem[];
+  primaryVoice: string;
   preferredUsVoice: string;
   preferredUkVoice: string;
+  preferredUsFemaleVoice: string;
+  preferredUsMaleVoice: string;
+  preferredUkFemaleVoice: string;
+  preferredUkMaleVoice: string;
   hiddenVoices: string[];
   ttsSpeed: number;
   openaiTtsKey: string;
@@ -155,9 +197,11 @@ export interface AppSettingsData {
   aiBaseUrl: string;
   aiApiKey: string;
   aiModel: string;
+  aiProviderConfigs: Partial<Record<AIProviderId, AIProviderCredential>>;
   speakingEngine: 'browser' | 'azure' | 'openai';
   idleReminderEnabled: boolean;
   idleReminderMinutes: number;
+  secretMeta?: SecretMeta;
 }
 
 export const DEFAULT_SETTINGS: AppSettingsData = {
@@ -165,9 +209,19 @@ export const DEFAULT_SETTINGS: AppSettingsData = {
   accent: 'us',
   ttsEngine: 'browser',
   browserVoiceName: '',
-  cloudVoiceId: 'asteria',
+  cloudVoiceId: 'google-us',
+  localTtsUrl: 'http://127.0.0.1:8765',
+  ttsAllowFallback: false,
+  enenRemoteTtsUrl: '',
+  enenRemoteTtsToken: '',
+  enenTtsChain: DEFAULT_ENEN_TTS_CHAIN.map((item) => ({ ...item })),
+  primaryVoice: '',
   preferredUsVoice: '',
   preferredUkVoice: '',
+  preferredUsFemaleVoice: '',
+  preferredUsMaleVoice: '',
+  preferredUkFemaleVoice: '',
+  preferredUkMaleVoice: '',
   hiddenVoices: [],
   ttsSpeed: 1.0,
   openaiTtsKey: '',
@@ -202,6 +256,7 @@ export const DEFAULT_SETTINGS: AppSettingsData = {
   aiBaseUrl: '',
   aiApiKey: '',
   aiModel: 'builtin-smart-parser',
+  aiProviderConfigs: {},
   speakingEngine: 'browser',
   idleReminderEnabled: true,
   idleReminderMinutes: 5,

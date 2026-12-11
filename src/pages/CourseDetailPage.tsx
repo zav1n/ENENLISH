@@ -14,8 +14,10 @@ import {
   X,
 } from 'lucide-react';
 import { CourseCover } from '../components/CourseCover';
+import { ContentTypeBadges, RoomModeBadges } from '../components/CourseTagBadges';
 import { api } from '../lib/api';
 import { getCourseLevelMeta } from '../lib/courseLevel';
+import { SENTENCE_ROOM_MODES } from '../lib/courseTaxonomy';
 import { getCourseLastPos } from '../lib/lastStudyPosition';
 import type { CourseDetailResponse, LessonSummary } from '../types';
 
@@ -265,13 +267,20 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
 
   return (
     <div className="space-y-5">
-      <button
-        onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-blue-600 transition cursor-pointer"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        返回课程列表
-      </button>
+      <div className="sticky-detail-bar sticky -top-4 sm:-top-6 md:-top-7 z-20 -mx-4 sm:-mx-6 md:-mx-7 -mt-4 sm:-mt-6 md:-mt-7 px-4 sm:px-6 md:px-7 py-2.5 flex items-center gap-2.5 backdrop-blur-md border-b">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="返回课程列表"
+          className="inline-flex h-8 w-8 md:h-auto md:w-auto items-center justify-center md:justify-start gap-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-blue-600 transition cursor-pointer shrink-0"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span className="hidden md:inline">返回课程列表</span>
+        </button>
+        <span className="text-xs sm:text-sm font-bold text-slate-700 truncate md:hidden">
+          {course.title}
+        </span>
+      </div>
 
       {/* Hero Course Card (1:1 日常口语精选 Detail) */}
       <div className="flex flex-col md:flex-row gap-6 rounded-2xl bg-white p-6 shadow-xs border border-slate-100">
@@ -284,11 +293,12 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
 
         <div className="flex flex-1 flex-col justify-between">
           <div>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-extrabold text-slate-900">{course.title}</h1>
               <span className={`rounded-md px-2.5 py-0.5 text-xs font-bold ${levelMeta.badgeClass}`}>
                 {levelMeta.label} · {levelMeta.wordRangeLabel}
               </span>
+              <ContentTypeBadges types={course.contentTypes?.length ? course.contentTypes : ['sentence']} />
               <span className="rounded-md bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
                 {course.category}
               </span>
@@ -296,14 +306,22 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
 
             <p className="mt-2 text-sm text-slate-500 leading-relaxed">{course.description}</p>
 
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-slate-400">学习模式：</span>
+              <RoomModeBadges
+                modes={course.roomModes?.length ? course.roomModes : SENTENCE_ROOM_MODES}
+                compact
+              />
+            </div>
+
             <div className="mt-3 flex items-center gap-4 text-xs text-slate-400">
-              <span>共 {course.totalLessons} 课节 · {course.totalSentences} 句</span>
+              <span>共 {course.totalLessons} 章节 · {course.totalSentences} 句</span>
             </div>
 
             <div className="mt-4 max-w-lg">
               <div className="flex justify-between text-xs text-slate-500 mb-1.5">
                 <span>
-                  学习进度 {course.progressPercent}%（{course.completedLessons}/{course.totalLessons} 节）
+                  学习进度 {course.progressPercent}%（{course.completedLessons}/{course.totalLessons} 章）
                 </span>
                 <span className="font-semibold text-blue-600">
                   {course.completedSentences}/{course.totalSentences} 句
@@ -318,12 +336,12 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          <div className="mt-5 flex flex-wrap items-center gap-2">
             {resumeLesson && (
               <button
                 type="button"
                 onClick={() => onStartLesson(resumeLesson.id, resumeSentenceIdx)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#2563eb] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1d4ed8] transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563eb] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1d4ed8] transition cursor-pointer whitespace-nowrap"
               >
                 <Play className="h-4 w-4 fill-current" />
                 {hasCourseProgress
@@ -335,7 +353,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
             <button
               type="button"
               onClick={handleOpenAddLesson}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs hover:opacity-95 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs hover:opacity-95 transition cursor-pointer whitespace-nowrap"
             >
               <FolderPlus className="h-4 w-4" />
               AI 生成句子章节
@@ -344,7 +362,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
             <button
               type="button"
               onClick={() => void onRemoveCourse(course.id, course.isCustom)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer whitespace-nowrap"
             >
               <Trash2 className="h-4 w-4" />
               {course.isCustom ? '删除自建课程' : '移出我的课程'}
@@ -403,8 +421,8 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
       <div className="rounded-2xl bg-white p-5 shadow-xs border border-slate-100">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-sm font-bold text-slate-800">课程目录</h2>
-            <span className="text-xs text-slate-400">共 {lessons.length} 课节</span>
+            <h2 className="text-sm font-bold text-slate-800">章节目录</h2>
+            <span className="text-xs text-slate-400">共 {lessons.length} 章节</span>
           </div>
         </div>
 
@@ -517,7 +535,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-600">
                     <Sparkles className="h-3 w-3" />
-                    AI 自动去重扩充课节
+                    AI 自动去重扩充章节
                   </div>
                   <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${levelMeta.badgeClass}`}>
                     当前难度：{levelMeta.label}（{levelMeta.wordRangeLabel}）
@@ -532,6 +550,7 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
               </div>
               <button
                 disabled={expanding}
+                aria-label="关闭扩充弹窗"
                 onClick={() => setExpandTarget(null)}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
               >
@@ -544,15 +563,23 @@ export const CourseDetailPage: React.FC<CourseDetailPageProps> = ({
                 <label className="text-xs font-semibold text-slate-600">选择本次扩充数量（支持自定义）</label>
                 <span className="text-[11px] text-slate-400">范围 1–200 句</span>
               </div>
-              <div className="mt-2 grid grid-cols-4 gap-2">
+              <div
+                className={`mt-2 grid gap-2 ${
+                  expandTarget.totalSentences < 100 ? 'grid-cols-4' : 'grid-cols-3'
+                }`}
+              >
                 {[
                   { val: 10, label: '+10 句' },
                   { val: 20, label: '+20 句' },
                   { val: 50, label: '+50 句' },
-                  {
-                    val: Math.max(10, 100 - expandTarget.totalSentences),
-                    label: '扩至 100 句',
-                  },
+                  ...(expandTarget.totalSentences < 100
+                    ? [
+                        {
+                          val: Math.max(10, 100 - expandTarget.totalSentences),
+                          label: '扩至 100 句',
+                        },
+                      ]
+                    : []),
                 ].map((opt, i) => (
                   <button
                     key={i}

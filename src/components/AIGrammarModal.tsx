@@ -46,14 +46,14 @@ const MODE_CARDS: Array<{
   {
     id: 'confusion',
     title: '单词混淆模版',
-    badge: '学习/阅读',
+    badge: '单词 · 填空/阅读',
     desc: '按「对比词 + 口诀 + 多句挖空 + 语境解析」生成互动辨析专题',
     icon: <GraduationCap className="h-4 w-4" />,
   },
   {
     id: 'reading',
-    title: '语法精读模版',
-    badge: '阅读',
+    title: '精读文章模版',
+    badge: '文章 · 阅读',
     desc: '适合时态、从句、虚拟语气等系统资料，生成带公式与朗读例句的阅读卡片',
     icon: <BookOpen className="h-4 w-4" />,
   },

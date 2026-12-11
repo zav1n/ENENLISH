@@ -1,0 +1,627 @@
+{
+  "courseId": "chat-topics-advanced",
+  "chapters": [
+    {
+      "id": "topics-ch-1",
+      "orderIndex": 1,
+      "title": "How AI Is Reshaping Work",
+      "titleCn": "AI 正在如何改变日常工作",
+      "topicTag": "科技前沿",
+      "scenarioDesc": "和科技行业的海外朋友在聊天中深度讨论生成式 AI 对工作效率、创造力和职场竞争力的真实影响。",
+      "partnerName": "Daniela",
+      "partnerRole": "科技播客主播，爱追问深层观点",
+      "phrases": [
+        {
+          "phrase": "double-edged sword",
+          "meaningCn": "双刃剑",
+          "matchPatterns": [
+            "double-edged sword",
+            "double edged sword"
+          ]
+        },
+        {
+          "phrase": "free up",
+          "meaningCn": "腾出（时间/精力）",
+          "matchPatterns": [
+            "free up",
+            "frees up",
+            "freed up",
+            "freeing up"
+          ]
+        },
+        {
+          "phrase": "critical thinking",
+          "meaningCn": "批判性思维",
+          "matchPatterns": [
+            "critical thinking",
+            "think critically"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "Feels like every week there's a new AI tool promising to do half our job. How has AI actually changed your daily workflow so far?",
+        "cn": "感觉每周都有新的AI工具号称能替代一半工作。到现在为止，AI对你的日常工作流到底带来了哪些真实变化？",
+        "hint": {
+          "tipCn": "结合真实体验说说 AI 帮你省了哪些重复劳动，或者你目前最常用的场景",
+          "starterHint": "For me, AI has mostly freed up time by...",
+          "keyPhrases": [
+            "free up",
+            "repetitive tasks",
+            "brainstorming",
+            "drafting emails"
+          ],
+          "referenceAnswer": "For me, AI has freed up a lot of time on repetitive tasks like summarizing notes and drafting rough outlines, so I can focus more on decisions.",
+          "sampleCn": "对我来说，AI 在整理笔记和写大纲这类重复工作上帮我腾出了大量时间，让我能更专注于决策。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "That's a super practical way to use it! Still, do you worry that relying on AI too heavily might dull our own writing or problem-solving skills?",
+          "cn": "这个用法很务实！不过你会不会担心过度依赖AI，反而让我们自己的写作或解题能力退化？",
+          "hint": {
+            "tipCn": "辩证地谈谈利弊：把 AI 当副驾驶还是替身，关键在于人是否保留判断力",
+            "starterHint": "Definitely—it's a bit of a double-edged sword because...",
+            "keyPhrases": [
+              "double-edged sword",
+              "critical thinking",
+              "treat it as a tool",
+              "fact-check"
+            ],
+            "referenceAnswer": "Definitely—it's a double-edged sword. If we copy answers blindly we stop growing, so critical thinking and fact-checking matter more than ever.",
+            "sampleCn": "确实——它是把双刃剑。如果盲目照抄答案人就会停止成长，所以批判性思维和核查事实比以往更重要。"
+          }
+        },
+        {
+          "en": "Spot on. Looking five years ahead, what kind of human skills do you think will become even more valuable?",
+          "cn": "说得太对了。往后看五年，你觉得哪些属于人类自己的能力反而会更值钱？",
+          "hint": {
+            "tipCn": "聊聊你认为不可替代的能力（沟通共情、审美判断、跨界整合、提出好问题）",
+            "starterHint": "I think skills like empathy and...",
+            "keyPhrases": [
+              "empathy",
+              "asking the right questions",
+              "taste and judgment",
+              "irreplaceable"
+            ],
+            "referenceAnswer": "I think empathy, good judgment, and knowing how to ask the right questions will become even more valuable than pure speed.",
+            "sampleCn": "我觉得共情力、好判断力以及懂得如何提出好问题，会比单纯的速度更有价值。"
+          }
+        },
+        {
+          "en": "Love that perspective—asking better questions really is the new superpower. What's one thing you'd never let AI handle for you?",
+          "cn": "超喜欢这个观点——提出好问题真的是新时代的超能力。有什么事是你绝对不会交给AI替你做的？",
+          "hint": {
+            "tipCn": "说说你坚持亲力亲为的领域（比如给重要朋友写祝福、做人生关键决定）",
+            "starterHint": "I'd never let AI handle...",
+            "keyPhrases": [
+              "personal relationships",
+              "heartfelt messages",
+              "major life decisions",
+              "authentic"
+            ],
+            "referenceAnswer": "I'd never let AI write heartfelt messages to close friends—people can feel when something is genuinely authentic.",
+            "sampleCn": "我绝不会让 AI 给亲密朋友写走心的祝福——对方是能感受到话语是不是发自真心的。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "topics-ch-2",
+      "orderIndex": 2,
+      "title": "Remote Work vs. Office Life",
+      "titleCn": "远程办公还是回归办公室",
+      "topicTag": "职场趋势",
+      "scenarioDesc": "越来越多公司要求重返办公室，和海外同行聊聊远程、混合办公与全勤坐班各自的优缺点。",
+      "partnerName": "Marcus",
+      "partnerRole": "长期跨时区远程办公的设计师",
+      "phrases": [
+        {
+          "phrase": "strike a balance",
+          "meaningCn": "找到平衡点",
+          "matchPatterns": [
+            "strike a balance",
+            "striking a balance",
+            "find a balance"
+          ]
+        },
+        {
+          "phrase": "cut down on",
+          "meaningCn": "减少，缩减（通勤/开销等）",
+          "matchPatterns": [
+            "cut down on",
+            "cutting down on",
+            "cut back on"
+          ]
+        },
+        {
+          "phrase": "sense of belonging",
+          "meaningCn": "归属感",
+          "matchPatterns": [
+            "sense of belonging",
+            "belonging"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "A bunch of big companies are pushing everyone back to the office full-time. If you could choose freely, would you go remote, hybrid, or in-office?",
+        "cn": "好多大公司都在要求全员恢复坐班。如果完全由你选，你会选纯远程、混合办公还是天天去公司？",
+        "hint": {
+          "tipCn": "亮出你的首选模式，并给出1-2个最打动你的理由（通勤时间、专注度或面对面沟通）",
+          "starterHint": "Personally, I'd go with hybrid because it helps...",
+          "keyPhrases": [
+            "strike a balance",
+            "cut down on commuting",
+            "deep focus",
+            "hybrid setup"
+          ],
+          "referenceAnswer": "Personally, I'd choose a hybrid setup—it cuts down on commuting while still letting us strike a balance with face-to-face collaboration.",
+          "sampleCn": "我个人会选混合办公——既能减少通勤，又能兼顾面对面协作的平衡。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Hybrid really seems like the sweet spot! What do you think teams lose the most when nobody ever meets in person?",
+          "cn": "混合办公听起来确实最折中！你觉得如果团队从来不线下见面，最容易失去的是什么？",
+          "hint": {
+            "tipCn": "谈谈纯远程的痛点，比如缺少偶发灵感、新人难融入、缺乏归属感",
+            "starterHint": "When everyone is fully remote, it's harder to build...",
+            "keyPhrases": [
+              "sense of belonging",
+              "casual conversations",
+              "build trust",
+              "new hires"
+            ],
+            "referenceAnswer": "When everyone is fully remote, it's much harder for new hires to build trust and feel a genuine sense of belonging.",
+            "sampleCn": "全员纯远程的时候，新同事很难建立信任感，也不容易产生真正的归属感。"
+          }
+        },
+        {
+          "en": "True, those hallway chats are surprisingly hard to replace on Slack. On the flip side, why do you think some managers still distrust remote work?",
+          "cn": "确实，走廊里顺口聊出的默契很难靠打字替代。反过来看，你觉得为什么有些管理者依然不太信任远程办公？",
+          "hint": {
+            "tipCn": "分析管理者背后的顾虑：习惯以在工位时长衡量产出，而不是看最终结果",
+            "starterHint": "I think a lot of it comes down to...",
+            "keyPhrases": [
+              "measure results",
+              "visibility",
+              "old management habits",
+              "trust"
+            ],
+            "referenceAnswer": "I think it often comes down to old habits—measuring visibility at a desk is easier than measuring actual outcomes.",
+            "sampleCn": "我觉得往往源于旧习惯——看人在不在工位比衡量实际产出容易得多。"
+          }
+        },
+        {
+          "en": "Well put! If you ran your own company, what would your ideal work policy look like?",
+          "cn": "一针见血！如果让你自己开一家公司，你理想中的办公制度会是什么样的？",
+          "hint": {
+            "tipCn": "畅想一下你心中的理想制度（比如每周两天协同日、弹性上下班、核心在线时段）",
+            "starterHint": "If I ran a company, I'd probably...",
+            "keyPhrases": [
+              "core hours",
+              "two office days",
+              "flexible schedule",
+              "outcome-driven"
+            ],
+            "referenceAnswer": "I'd keep two collaborative office days a week and let people work flexibly the rest of the time, as long as goals are clear.",
+            "sampleCn": "只要目标清晰，我会保留每周两天线下协作日，其余时间让大家弹性办公。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "topics-ch-3",
+      "orderIndex": 3,
+      "title": "Short Videos & Deep Focus",
+      "titleCn": "短视频时代如何保住专注力",
+      "topicTag": "数字生活",
+      "scenarioDesc": "和朋友探讨碎片化刷短视频对专注力、长阅读耐心的冲击，分享各自夺回注意力的办法。",
+      "partnerName": "Sophia",
+      "partnerRole": "热爱阅读也在努力戒手机的朋友",
+      "phrases": [
+        {
+          "phrase": "attention span",
+          "meaningCn": "注意力持续时间",
+          "matchPatterns": [
+            "attention span",
+            "shorter attention"
+          ]
+        },
+        {
+          "phrase": "lose track of time",
+          "meaningCn": "忘了时间",
+          "matchPatterns": [
+            "lose track of time",
+            "lost track of time",
+            "losing track of time"
+          ]
+        },
+        {
+          "phrase": "break the habit",
+          "meaningCn": "改掉这个习惯",
+          "matchPatterns": [
+            "break the habit",
+            "breaking the habit",
+            "kick the habit"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "I tried reading a long book last night and caught myself reaching for my phone every five minutes. Do you feel like short videos have shrunk our attention span?",
+        "cn": "我昨晚试着读一本长书，结果每五分钟就忍不住去摸手机。你有没有觉得短视频把我们的专注力变短了？",
+        "hint": {
+          "tipCn": "结合自身感受说说有没有类似体验（比如看长视频总想开二倍速或刷着刷着忘了时间）",
+          "starterHint": "100% yes! I've noticed that my attention span...",
+          "keyPhrases": [
+            "attention span",
+            "lose track of time",
+            "instant gratification",
+            "double speed"
+          ],
+          "referenceAnswer": "100% yes! It's so easy to lose track of time scrolling short clips, and afterward even a 15-minute video feels weirdly slow.",
+          "sampleCn": "百分百是的！刷短视频太容易忘了时间，刷完之后连看个15分钟的视频都觉得慢得离谱。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Right?! The algorithms know exactly how to keep us hooked. Have you found any tricks that actually help you break the habit?",
+          "cn": "对吧？！算法太懂怎么留住我们了。你有没有找到什么真管用的办法来改掉随手刷手机的习惯？",
+          "hint": {
+            "tipCn": "分享一招实际有效的小策略（比如设屏幕时长、把手机放客厅、看纸质书）",
+            "starterHint": "One thing that really helped me break the habit is...",
+            "keyPhrases": [
+              "break the habit",
+              "leave my phone in another room",
+              "app timer",
+              "grayscale mode"
+            ],
+            "referenceAnswer": "One trick that helped me break the habit is leaving my phone in another room while I work or read before bed.",
+            "sampleCn": "帮我改掉这个习惯的一个妙招，就是工作或睡前看书时把手机放在另一个房间。"
+          }
+        },
+        {
+          "en": "Creating physical distance from your phone is underrated. Still, do you think short-form content has any genuine upside?",
+          "cn": "和手机拉开物理距离真的被低估了。不过话说回来，你觉得短视频内容本身有没有什么真正的好处？",
+          "hint": {
+            "tipCn": "客观谈谈短视频的正面价值（快速学实用技能、接触多元视角、碎片时间轻松娱乐）",
+            "starterHint": "Fair point—to be honest, it's great for...",
+            "keyPhrases": [
+              "quick tutorials",
+              "bite-sized learning",
+              "discover new ideas",
+              "in moderation"
+            ],
+            "referenceAnswer": "To be fair, short videos are great for quick tutorials, cooking tips, and discovering new ideas—as long as we watch them in moderation.",
+            "sampleCn": "公道地说，短视频非常适合看快速教程、学做菜技巧和发现新点子——只要我们有节制地看。"
+          }
+        },
+        {
+          "en": "Well balanced! When was the last time you felt completely absorbed in something without checking your phone once?",
+          "cn": "很客观！你上一次完全沉浸在某件事里、一次手机都没看是什么时候？",
+          "hint": {
+            "tipCn": "回忆一个让你进入心流的时刻（看展、做饭、运动、学一门新技能或和朋友深聊）",
+            "starterHint": "Actually, last weekend when I was...",
+            "keyPhrases": [
+              "in the zone",
+              "completely absorbed",
+              "lose track of time",
+              "refreshing"
+            ],
+            "referenceAnswer": "Last weekend when I spent two hours cooking a complicated dish—I was so absorbed that I didn't touch my phone once!",
+            "sampleCn": "上周末我花了两小时做一道复杂的菜——全神贯注到一次手机都没碰！"
+          }
+        }
+      ]
+    },
+    {
+      "id": "topics-ch-4",
+      "orderIndex": 4,
+      "title": "Slow Travel vs. Rush Trips",
+      "titleCn": "慢旅行与特种兵打卡",
+      "topicTag": "旅行方式",
+      "scenarioDesc": "聊聊如今流行的「特种兵式打卡游」与「慢旅行」之争，探讨旅行到底是为了看遍地标还是感受当地节奏。",
+      "partnerName": "Oliver",
+      "partnerRole": "喜欢在陌生城市漫步的旅行爱好者",
+      "phrases": [
+        {
+          "phrase": "off the beaten path",
+          "meaningCn": "小众冷门、人迹罕至的地方",
+          "matchPatterns": [
+            "off the beaten path",
+            "beaten path"
+          ]
+        },
+        {
+          "phrase": "soak in",
+          "meaningCn": "沉浸感受，细细品味（氛围/风景）",
+          "matchPatterns": [
+            "soak in",
+            "soaking in",
+            "soak up"
+          ]
+        },
+        {
+          "phrase": "pack too much in",
+          "meaningCn": "把行程塞得太满",
+          "matchPatterns": [
+            "pack too much in",
+            "packed schedule",
+            "pack everything in"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "I saw a friend's itinerary with 12 spots in two days—I felt exhausted just reading it! Are you more into fast-paced sightseeing or slow travel?",
+        "cn": "我看到朋友两天排了12个景点的行程，光看我都替他累！你更偏爱高密度打卡游还是慢旅行？",
+        "hint": {
+          "tipCn": "表明你的旅行风格偏好，或者说说以前有没有踩过行程排太满的坑",
+          "starterHint": "I used to pack too much in, but now I prefer...",
+          "keyPhrases": [
+            "slow travel",
+            "pack too much in",
+            "soak in the atmosphere",
+            "exhausted"
+          ],
+          "referenceAnswer": "I used to pack too much in, but now I much prefer slow travel so I can actually soak in the local atmosphere.",
+          "sampleCn": "我以前也总把行程塞得太满，但现在更喜欢慢旅行，这样才能真正沉浸感受当地氛围。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Same! Some of my favorite travel memories aren't even famous landmarks—just sitting at a neighborhood café. Do you like exploring places off the beaten path?",
+          "cn": "我也是！我最难忘的旅行记忆甚至不是知名地标，而是坐在街角咖啡馆发呆。你喜欢探索比较小众冷门的地方吗？",
+          "hint": {
+            "tipCn": "聊聊你对热门景点和小众街区的取舍，比如经典地标看一两个，其余时间随性逛",
+            "starterHint": "Definitely! I still visit one or two classics, but...",
+            "keyPhrases": [
+              "off the beaten path",
+              "local markets",
+              "less crowded",
+              "hidden gems"
+            ],
+            "referenceAnswer": "Definitely! I'll still see one or two classics, but wandering local markets off the beaten path always feels way more memorable.",
+            "sampleCn": "当然！经典地标我还是会看一两个，但在小众冷门的本地市集里闲逛往往更难忘。"
+          }
+        },
+        {
+          "en": "Do you think social media makes people feel pressured to take photos at every 'must-visit' spot instead of enjoying the moment?",
+          "cn": "你觉得社交媒体是不是让大家总有种压力，非要在每个「必去打卡点」拍照，反而忘了享受当下？",
+          "hint": {
+            "tipCn": "谈谈拍照留念和沉浸体验的关系，提出你自己的看法",
+            "starterHint": "Oh for sure—social media creates a lot of...",
+            "keyPhrases": [
+              "check off a list",
+              "in the moment",
+              "social media",
+              "authentic experience"
+            ],
+            "referenceAnswer": "For sure—sometimes travel turns into checking off a list for Instagram instead of genuinely enjoying where you are.",
+            "sampleCn": "确实——有时候旅行变成了为了发朋友圈而打卡清清单，而不是真正享受身处的当下。"
+          }
+        },
+        {
+          "en": "If you had a whole free week to slow-travel anywhere next year, where would you go and what would you do?",
+          "cn": "如果明年给你整整一周假期去任何地方慢旅行，你会去哪儿、怎么度过？",
+          "hint": {
+            "tipCn": "描述一个你向往的目的地和理想的一天（海边小镇、京都古街、欧洲小城等）",
+            "starterHint": "I'd love to spend a week in...",
+            "keyPhrases": [
+              "coastal town",
+              "no strict alarm",
+              "local food",
+              "soak in"
+            ],
+            "referenceAnswer": "I'd love to spend a week in a quiet coastal town with no strict alarm, walking by the ocean and trying local food every evening.",
+            "sampleCn": "我很想在安静的海边小镇待上一周，不设严苛闹钟，每天在海边散步、晚上尝尝当地美食。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "topics-ch-5",
+      "orderIndex": 5,
+      "title": "Minimalism & Green Choices",
+      "titleCn": "极简生活与可持续消费",
+      "topicTag": "生活方式",
+      "scenarioDesc": "讨论断舍离、理性消费与日常环保实践——如何在追求生活品质的同时减少浪费。",
+      "partnerName": "Elena",
+      "partnerRole": "推崇实用主义与环保生活的朋友",
+      "phrases": [
+        {
+          "phrase": "quality over quantity",
+          "meaningCn": "重质不重量",
+          "matchPatterns": [
+            "quality over quantity"
+          ]
+        },
+        {
+          "phrase": "in the long run",
+          "meaningCn": "从长远来看",
+          "matchPatterns": [
+            "in the long run",
+            "long run"
+          ]
+        },
+        {
+          "phrase": "declutter",
+          "meaningCn": "断舍离，清理杂物",
+          "matchPatterns": [
+            "declutter",
+            "decluttering",
+            "decluttered"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "I spent Saturday decluttering my closet and realized I barely wear half of what I own! Have you ever tried living a more minimalist lifestyle?",
+        "cn": "我周六整理衣柜断舍离，才发现一半衣服几乎没穿过！你试过更极简一点的生活方式吗？",
+        "hint": {
+          "tipCn": "说说自己对断舍离和极简生活的态度，或者分享一次整理物品的感受",
+          "starterHint": "I'm not a strict minimalist, but I've been trying to...",
+          "keyPhrases": [
+            "declutter",
+            "quality over quantity",
+            "less stress",
+            "only keep what I use"
+          ],
+          "referenceAnswer": "I'm not a strict minimalist, but decluttering definitely reduces stress—I'm learning to choose quality over quantity.",
+          "sampleCn": "我不是严格的极简主义者，但断舍离确实能减轻压力——我正在学着重质不重量。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Quality over quantity really pays off! A well-made jacket costs more upfront, but in the long run you actually spend less. Do you notice your spending habits changing as you get older?",
+          "cn": "重质不重量真的很划算！一件做工好的外套起初贵点，但从长远看反而更省钱。你觉得随着成长，自己的消费观有变化吗？",
+          "hint": {
+            "tipCn": "对比以前和现在的消费观（比如更愿意为体验、健康或耐用物品买单）",
+            "starterHint": "Definitely! Compared to a few years ago, I now...",
+            "keyPhrases": [
+              "in the long run",
+              "experiences over things",
+              "durable",
+              "mindful spending"
+            ],
+            "referenceAnswer": "Definitely! In the long run, I'd rather invest in durable everyday items and meaningful experiences than chase fast trends.",
+            "sampleCn": "绝对如此！从长远来看，我宁愿把钱花在耐用的日常物件和有意义的体验上，也不愿追逐快消潮流。"
+          }
+        },
+        {
+          "en": "Speaking of sustainability, what small eco-friendly habits do you find easiest to keep up without feeling inconvenient?",
+          "cn": "说到可持续生活，有哪些小环保习惯是你觉得最顺手、完全不麻烦就能坚持的？",
+          "hint": {
+            "tipCn": "举一两个轻松能坚持的习惯（自带杯/帆布袋、减少一次性餐具、二手流转）",
+            "starterHint": "For me, the easiest habits are...",
+            "keyPhrases": [
+              "reusable cup",
+              "tote bag",
+              "secondhand",
+              "reduce waste"
+            ],
+            "referenceAnswer": "Bringing a reusable coffee cup and carrying a foldable tote bag are super easy—they quickly become second nature.",
+            "sampleCn": "自带可重复使用的咖啡杯和折叠帆布袋超级简单——很快就会变成自然习惯。"
+          }
+        },
+        {
+          "en": "Totally! Plus many cafés give a small discount for reusable cups anyway. Do you think individuals' small habits really add up?",
+          "cn": "没错！而且好多咖啡店自带杯还能减几块钱。你觉得普通人的小习惯累积起来真的有意义吗？",
+          "hint": {
+            "tipCn": "表达你的观点：既需要企业和政策推动，个人选择也能通过市场需求倒逼改变",
+            "starterHint": "I believe both matter—while big companies need to...",
+            "keyPhrases": [
+              "add up",
+              "consumer demand",
+              "shift culture",
+              "in the long run"
+            ],
+            "referenceAnswer": "I believe both matter—big companies carry the biggest impact, yet consumer demand shapes what they produce in the long run.",
+            "sampleCn": "我认为两者都重要——大企业的影响最大，但从长远看消费者需求会倒逼他们改变生产方向。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "topics-ch-6",
+      "orderIndex": 6,
+      "title": "Lifelong Learning & Career Pivots",
+      "titleCn": "终身学习与转行焦虑",
+      "topicTag": "个人成长",
+      "scenarioDesc": "和职场老友深度聊聊成年后持续学习新技能、应对行业变化以及如何看待转行与副业。",
+      "partnerName": "Nathan",
+      "partnerRole": "30岁成功跨行转型的过来人朋友",
+      "phrases": [
+        {
+          "phrase": "step out of my comfort zone",
+          "meaningCn": "走出舒适区",
+          "matchPatterns": [
+            "out of my comfort zone",
+            "comfort zone"
+          ]
+        },
+        {
+          "phrase": "pay off",
+          "meaningCn": "获得回报，见成效",
+          "matchPatterns": [
+            "pay off",
+            "pays off",
+            "paid off",
+            "paying off"
+          ]
+        },
+        {
+          "phrase": "transferable skills",
+          "meaningCn": "可迁移技能",
+          "matchPatterns": [
+            "transferable skills",
+            "transferable skill"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "Industries change so fast now that it feels like nobody stays on one straight career track anymore. What's a skill you're actively learning right now?",
+        "cn": "现在行业变化太快了，感觉很少有人一辈子只走一条直线。你目前正在主动学习哪项新技能？",
+        "hint": {
+          "tipCn": "聊聊你现在在学的事（比如练地道英语口语、学数据分析、AI工具或一门兴趣技能）",
+          "starterHint": "Right now I'm really focusing on...",
+          "keyPhrases": [
+            "speaking fluently",
+            "step out of my comfort zone",
+            "consistent practice",
+            "pay off"
+          ],
+          "referenceAnswer": "Right now I'm focusing on speaking English more naturally and learning new digital tools—even small daily practice starts to pay off.",
+          "sampleCn": "我现在正专注把英语说得更自然并学习新的数字工具——哪怕每天一点小练习也开始见成效了。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "That's awesome! Learning as a working adult is way tougher because energy is limited. How do you stay motivated when progress feels slow?",
+          "cn": "太棒了！上班之后继续学习难多了，毕竟精力有限。当感觉进步很慢的时候，你怎么保持动力？",
+          "hint": {
+            "tipCn": "分享你应对瓶颈期的心态或方法（把目标拆小、记录进步、找同路人或应用于真实场景）",
+            "starterHint": "When progress feels slow, I try to...",
+            "keyPhrases": [
+              "small wins",
+              "consistency",
+              "real-life practice",
+              "pay off"
+            ],
+            "referenceAnswer": "I focus on tiny daily wins and use what I learn right away in real conversations, so it feels meaningful instead of like homework.",
+            "sampleCn": "我更关注每天的小进步，并把学到的立刻用到真实对话里，这样感觉很有意义而不是在写作业。"
+          }
+        },
+        {
+          "en": "Real-world use beats memorizing theory every single time! What about career pivots—do you think starting over in a new field is worth the risk?",
+          "cn": "实战永远胜过死记理论！说到转行，你觉得去一个全新领域重新开始值得冒这个险吗？",
+          "hint": {
+            "tipCn": "谈谈你的看法：转行未必是从零开始，之前的经验往往藏着可迁移技能",
+            "starterHint": "I don't think you're truly starting from zero because...",
+            "keyPhrases": [
+              "transferable skills",
+              "step out of my comfort zone",
+              "calculated risk",
+              "long-term growth"
+            ],
+            "referenceAnswer": "You're rarely starting from zero—your communication and problem-solving are transferable skills, so a well-planned pivot is totally worth it.",
+            "sampleCn": "你很少真的从零开始——你的沟通和解决问题能力都是可迁移技能，所以规划好的转行完全值得。"
+          }
+        },
+        {
+          "en": "Couldn't agree more—every past role adds a useful piece to the puzzle. If you could master one completely new field overnight, what would it be?",
+          "cn": "太认同了，每段经历都是拼图里有用的一块。如果能一夜之间精通一个全新领域，你会选什么？",
+          "hint": {
+            "tipCn": "天马行空聊一个你一直很向往的新领域（建筑设计、心理学、导演、烹饪或编程）",
+            "starterHint": "Ooh, fun question! I'd love to master...",
+            "keyPhrases": [
+              "always been fascinated by",
+              "psychology",
+              "creative freedom",
+              "dream skill"
+            ],
+            "referenceAnswer": "Ooh, fun question! I've always been fascinated by psychology and design—combining both would open up so many cool projects.",
+            "sampleCn": "哇好有趣的问题！我一直对心理学和设计很着迷——把两者结合起来一定能做出超酷的项目。"
+          }
+        }
+      ]
+    }
+  ]
+}

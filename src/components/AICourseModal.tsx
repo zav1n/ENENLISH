@@ -14,6 +14,7 @@ import {
 import { api } from '../lib/api';
 import { SYNTACTIC_ROLE_META } from '../lib/sentence';
 import type {
+  AIProviderCredential,
   AIProviderId,
   AIProviderPreset,
   AppSettingsData,
@@ -215,10 +216,41 @@ export const AICourseModal: React.FC<AICourseModalProps> = ({
   const [rawText, setRawText] = useState(MULTI_LESSON_SAMPLE);
   const [jsonInput, setJsonInput] = useState('');
 
+  const buildModalProviderConfigs = (
+    s: AppSettingsData
+  ): Partial<Record<AIProviderId, AIProviderCredential>> => {
+    const map: Partial<Record<AIProviderId, AIProviderCredential>> = {};
+    if (s.aiProviderConfigs && typeof s.aiProviderConfigs === 'object') {
+      for (const [k, v] of Object.entries(s.aiProviderConfigs)) {
+        if (v && typeof v === 'object') {
+          map[k as AIProviderId] = {
+            apiKey: typeof v.apiKey === 'string' ? v.apiKey : '',
+            baseUrl: typeof v.baseUrl === 'string' ? v.baseUrl : '',
+            model: typeof v.model === 'string' ? v.model : '',
+          };
+        }
+      }
+    }
+    if (
+      s.aiProvider &&
+      s.aiProvider !== 'builtin-free' &&
+      s.aiProvider !== 'cloudflare-ai' &&
+      !map[s.aiProvider] &&
+      (s.aiApiKey || s.aiBaseUrl || s.aiModel)
+    ) {
+      map[s.aiProvider] = {
+        apiKey: s.aiApiKey || '',
+        baseUrl: s.aiBaseUrl || '',
+        model: s.aiModel || '',
+      };
+    }
+    return map;
+  };
+
   const [provider, setProvider] = useState<AIProviderId>(settings.aiProvider);
-  const [baseUrl, setBaseUrl] = useState(settings.aiBaseUrl);
-  const [apiKey, setApiKey] = useState(settings.aiApiKey);
-  const [model, setModel] = useState(settings.aiModel);
+  const [providerConfigs, setProviderConfigs] = useState<
+    Partial<Record<AIProviderId, AIProviderCredential>>
+  >(() => buildModalProviderConfigs(settings));
 
   const [parsing, setParsing] = useState(false);
   const [parseProgress, setParseProgress] = useState('');
@@ -236,15 +268,13 @@ export const AICourseModal: React.FC<AICourseModalProps> = ({
   useEffect(() => {
     if (open) {
       setProvider(settings.aiProvider);
-      setBaseUrl(settings.aiBaseUrl);
-      setApiKey(settings.aiApiKey);
-      setModel(settings.aiModel);
+      setProviderConfigs(buildModalProviderConfigs(settings));
       setLiveModels([]);
       setError('');
       setStatusMsg('');
       setParseProgress('');
     }
-  }, [open, settings.aiProvider, settings.aiBaseUrl, settings.aiApiKey, settings.aiModel]);
+  }, [open, settings]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -263,11 +293,43 @@ export const AICourseModal: React.FC<AICourseModalProps> = ({
   const activePreset = aiPresets.find((p) => p.id === provider) || aiPresets[0];
   const modelOptions = liveModels.length > 0 ? liveModels : activePreset?.models || [];
 
+  const resolveModalDraft = (
+    pid: AIProviderId,
+    configs: Partial<Record<AIProviderId, AIProviderCredential>>
+  ) => {
+    const saved = configs[pid];
+    const preset = aiPresets.find((p) => p.id === pid);
+    return {
+      apiKey: pid === 'builtin-free' || pid === 'cloudflare-ai' ? '' : saved?.apiKey ?? '',
+      baseUrl: pid === 'custom' ? saved?.baseUrl ?? '' : saved?.baseUrl || preset?.baseUrl || '',
+      model: pid === 'custom' ? saved?.model ?? '' : saved?.model || preset?.models[0]?.id || '',
+    };
+  };
+
+  const currentDraft = resolveModalDraft(provider, providerConfigs);
+  const baseUrl = currentDraft.baseUrl;
+  const apiKey = currentDraft.apiKey;
+  const model = currentDraft.model;
+
+  const updateCurrentProviderDraft = (patch: Partial<AIProviderCredential>) => {
+    setProviderConfigs((prev) => {
+      const cur = resolveModalDraft(provider, prev);
+      return {
+        ...prev,
+        [provider]: {
+          apiKey: patch.apiKey !== undefined ? patch.apiKey : cur.apiKey,
+          baseUrl: patch.baseUrl !== undefined ? patch.baseUrl : cur.baseUrl,
+          model: patch.model !== undefined ? patch.model : cur.model,
+        },
+      };
+    });
+  };
+  const setBaseUrl = (v: string) => updateCurrentProviderDraft({ baseUrl: v });
+  const setApiKey = (v: string) => updateCurrentProviderDraft({ apiKey: v });
+  const setModel = (v: string) => updateCurrentProviderDraft({ model: v });
+
   const handleProviderChange = (nextId: AIProviderId) => {
-    const preset = aiPresets.find((p) => p.id === nextId);
     setProvider(nextId);
-    setBaseUrl(nextId === 'custom' ? baseUrl : preset?.baseUrl || '');
-    setModel(nextId === 'custom' ? model : preset?.models[0]?.id || '');
     setLiveModels([]);
     setError('');
     setStatusMsg('');
@@ -394,11 +456,16 @@ export const AICourseModal: React.FC<AICourseModalProps> = ({
     setParsedLessons([]);
 
     try {
+      const nextConfigs: Partial<Record<AIProviderId, AIProviderCredential>> = {
+        ...providerConfigs,
+        [provider]: { apiKey, baseUrl, model },
+      };
       await onUpdateSettings({
         aiProvider: provider,
         aiBaseUrl: baseUrl,
         aiApiKey: apiKey,
         aiModel: model,
+        aiProviderConfigs: nextConfigs,
       });
 
       const finalGroups: ParsedLessonGroup[] = [];
@@ -722,8 +789,10 @@ export const AICourseModal: React.FC<AICourseModalProps> = ({
 
                   {activePreset?.requiresKey && (
                     <div className={provider === 'custom' ? '' : 'sm:col-span-2'}>
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-medium text-slate-600">API Key</label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-medium text-slate-600">
+                          API Key {apiKey.includes('••••') ? '（已安全保存 · 仅显掩码）' : ''}
+                        </label>
                         {activePreset.keyUrl && (
                           <a
                             href={activePreset.keyUrl}
@@ -735,13 +804,27 @@ export const AICourseModal: React.FC<AICourseModalProps> = ({
                           </a>
                         )}
                       </div>
-                      <input
-                        type="password"
-                        value={apiKey}
-                        onChange={(e) => setApiKey(e.target.value)}
-                        placeholder="粘贴 API Key（自动保存，下次免重复填写）"
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
-                      />
+                      <div className="mt-1 flex items-center gap-2">
+                        <input
+                          type={apiKey.includes('••••') ? 'text' : 'password'}
+                          value={apiKey}
+                          onFocus={(e) => {
+                            if (e.target.value.includes('••••')) e.currentTarget.select();
+                          }}
+                          onChange={(e) => setApiKey(e.target.value)}
+                          placeholder="粘贴 API Key（自动保存，下次免重复填写）"
+                          className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 font-mono focus:border-blue-500 focus:outline-none"
+                        />
+                        {apiKey && (
+                          <button
+                            type="button"
+                            onClick={() => setApiKey('')}
+                            className="shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-500 hover:border-rose-300 hover:text-rose-600 cursor-pointer"
+                          >
+                            清除
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>

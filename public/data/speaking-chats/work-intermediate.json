@@ -1,0 +1,630 @@
+{
+  "courseId": "chat-work-intermediate",
+  "chapters": [
+    {
+      "id": "work-ch-1",
+      "orderIndex": 1,
+      "title": "Daily Stand-up Catch-up",
+      "titleCn": "每日站会同步进度",
+      "topicTag": "站会同步",
+      "scenarioDesc": "上午在团队聊天频道里和同事快速同步昨天完成的工作、今天的重点任务以及是否有卡点。",
+      "partnerName": "David",
+      "partnerRole": "你的项目组同事，沟通直接高效",
+      "phrases": [
+        {
+          "phrase": "wrap up",
+          "meaningCn": "收尾完成（某项任务）",
+          "matchPatterns": [
+            "wrap up",
+            "wrapping up",
+            "wrapped up"
+          ]
+        },
+        {
+          "phrase": "on track",
+          "meaningCn": "按计划推进中",
+          "matchPatterns": [
+            "on track",
+            "stay on track"
+          ]
+        },
+        {
+          "phrase": "on the same page",
+          "meaningCn": "达成共识，信息对齐",
+          "matchPatterns": [
+            "on the same page",
+            "same page"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "Morning! Before our stand-up starts, how's your part of the sprint coming along?",
+        "cn": "早呀！趁站会还没开始，你负责的那部分迭代进度怎么样啦？",
+        "hint": {
+          "tipCn": "简单汇报你刚完成的工作，以及今天准备推进的重点",
+          "starterHint": "Morning! Things are mostly on track—I just wrapped up...",
+          "keyPhrases": [
+            "on track",
+            "wrap up",
+            "focus on",
+            "a small blocker"
+          ],
+          "referenceAnswer": "Morning! Things are mostly on track. I just wrapped up the main draft yesterday, and today I'm focusing on testing.",
+          "sampleCn": "早呀！目前基本按计划推进，我昨天刚收尾了初稿，今天主要专注在测试上。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Awesome, that's faster than I expected! Are there any blockers or dependencies I should know about?",
+          "cn": "太棒了，比我预计的还快！目前有没有什么卡点或需要别人配合的依赖项？",
+          "hint": {
+            "tipCn": "说明目前顺利，或者提一个正在等别人确认/反馈的小问题",
+            "starterHint": "Mostly smooth, though I'm still waiting on...",
+            "keyPhrases": [
+              "waiting on",
+              "double-check",
+              "quick feedback",
+              "no major blockers"
+            ],
+            "referenceAnswer": "No major blockers so far, though I'm still waiting on design feedback before I finalize the layout.",
+            "sampleCn": "目前没什么大卡点，不过在定版布局之前还在等设计那边的反馈。"
+          }
+        },
+        {
+          "en": "Got it. Do you want to hop on a quick 10-minute call later so we're on the same page before Friday's demo?",
+          "cn": "明白了。要不要晚点抽10分钟快速语音一下，确保周五演示前我们信息对齐？",
+          "hint": {
+            "tipCn": "爽快答应并提议一个合适的时间（比如午饭后或下午三点）",
+            "starterHint": "Sure, that sounds helpful! How about...",
+            "keyPhrases": [
+              "on the same page",
+              "after lunch",
+              "works for me",
+              "send an invite"
+            ],
+            "referenceAnswer": "Sure, that would be super helpful to get on the same page. Does 2:30 p.m. work for you?",
+            "sampleCn": "好呀，对齐一下信息特别有帮助。下午两点半你方便吗？"
+          }
+        },
+        {
+          "en": "2:30 works great—I'll drop a quick invite on your calendar. Anything else you want to flag today?",
+          "cn": "两点半很合适，我发个日历邀请给你。今天还有别的事要提前同步吗？",
+          "hint": {
+            "tipCn": "表示没有其他问题，顺便礼貌感谢对方或询问对方的进度",
+            "starterHint": "That's all from my side! How about your part—...",
+            "keyPhrases": [
+              "all from my side",
+              "thanks for checking in",
+              "keep you posted",
+              "ready for"
+            ],
+            "referenceAnswer": "That's all from my side! Thanks for checking in, and I'll keep you posted if anything comes up.",
+            "sampleCn": "我这边就这些啦！谢谢关心进度，有任何新情况我随时同步你。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "work-ch-2",
+      "orderIndex": 2,
+      "title": "Coffee Break Small Talk",
+      "titleCn": "茶水间轻松寒暄",
+      "topicTag": "职场寒暄",
+      "scenarioDesc": "下午三点在茶水间遇到关系不错的同事，边接咖啡边闲聊近况、工作节奏和下班安排。",
+      "partnerName": "Rachel",
+      "partnerRole": "邻组的产品同事，热情健谈",
+      "phrases": [
+        {
+          "phrase": "take a quick breather",
+          "meaningCn": "稍微喘口气歇一会儿",
+          "matchPatterns": [
+            "quick breather",
+            "take a breather",
+            "breather"
+          ]
+        },
+        {
+          "phrase": "back-to-back",
+          "meaningCn": "一个接一个的（会议/日程）",
+          "matchPatterns": [
+            "back-to-back",
+            "back to back"
+          ]
+        },
+        {
+          "phrase": "call it a day",
+          "meaningCn": "今天就到此为止，收工下班",
+          "matchPatterns": [
+            "call it a day",
+            "calling it a day"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "Hey, fancy seeing you here! Rough afternoon, or just grabbing a coffee to wake up?",
+        "cn": "嘿，真巧在这碰见你！今天下午很忙吗，还是单纯来接杯咖啡提提神？",
+        "hint": {
+          "tipCn": "聊聊今天下午的工作状态（比如会议连轴转，或者刚忙完一段想歇口气）",
+          "starterHint": "Honestly, I just needed to take a quick breather after...",
+          "keyPhrases": [
+            "take a quick breather",
+            "back-to-back meetings",
+            "caffeine boost",
+            "pretty intense"
+          ],
+          "referenceAnswer": "Honestly, I just needed to take a quick breather after three back-to-back meetings!",
+          "sampleCn": "说实话，连着开了三个会，我就是需要赶紧喘口气歇一会儿！"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Oof, back-to-back meetings really drain your energy. At least we're halfway through the week! Have you been busy with the new launch?",
+          "cn": "哎呀，连轴转开会真的太耗精力了。好在这周过半啦！你最近是在忙新版本上线吗？",
+          "hint": {
+            "tipCn": "简单回应最近手头忙的项目，不必讲太细，自然聊两句就好",
+            "starterHint": "Yeah, the past few days have been...",
+            "keyPhrases": [
+              "new launch",
+              "pretty hectic",
+              "settle down",
+              "next week"
+            ],
+            "referenceAnswer": "Yeah, the past few days have been pretty hectic, but things should settle down by next week.",
+            "sampleCn": "对呀，这几天忙得团团转，不过下周应该就能缓下来了。"
+          }
+        },
+        {
+          "en": "Glad to hear there's light at the end of the tunnel! Are you planning to call it a day on time tonight?",
+          "cn": "听到快要松口气我就放心啦！你今晚打算准点下班吗？",
+          "hint": {
+            "tipCn": "说说今晚能不能准点收工，或者下班后想做什么放松一下",
+            "starterHint": "Fingers crossed! I'm hoping to call it a day around...",
+            "keyPhrases": [
+              "call it a day",
+              "on time",
+              "fingers crossed",
+              "grab dinner"
+            ],
+            "referenceAnswer": "Fingers crossed! Once I send one last email, I'll call it a day and grab a nice dinner.",
+            "sampleCn": "祈祷吧！等我发完最后一封邮件就收工下班，去吃顿好吃的晚饭。"
+          }
+        },
+        {
+          "en": "You deserve it! By the way, have you tried that new bakery around the corner yet?",
+          "cn": "你值得好好犒劳自己！对了，转角那家新开的面包店你试过了吗？",
+          "hint": {
+            "tipCn": "聊聊有没有去过附近的新店，或者顺势约同事哪天一起去试试",
+            "starterHint": "Not yet, actually! Is it...",
+            "keyPhrases": [
+              "not yet",
+              "heard good things",
+              "check it out",
+              "next time"
+            ],
+            "referenceAnswer": "Not yet, actually, though I've heard great things about it! Maybe we can check it out after lunch tomorrow.",
+            "sampleCn": "其实还没去过，不过听说口碑很棒！要不明天午饭后咱们一起去看看？"
+          }
+        }
+      ]
+    },
+    {
+      "id": "work-ch-3",
+      "orderIndex": 3,
+      "title": "Deadlines & Time Off",
+      "titleCn": "协调排期与请假交接",
+      "topicTag": "排期沟通",
+      "scenarioDesc": "和组长在消息里沟通任务排期偏紧的情况，并顺便提前商量下周请一天年假的交接方案。",
+      "partnerName": "Claire",
+      "partnerRole": "你的直属团队负责人，务实好沟通",
+      "phrases": [
+        {
+          "phrase": "push back",
+          "meaningCn": "推迟，延后（截止日期/会议）",
+          "matchPatterns": [
+            "push back",
+            "pushed back",
+            "pushing back"
+          ]
+        },
+        {
+          "phrase": "head out",
+          "meaningCn": "出发，离开",
+          "matchPatterns": [
+            "head out",
+            "heading out"
+          ]
+        },
+        {
+          "phrase": "hand over",
+          "meaningCn": "交接（工作/文档）",
+          "matchPatterns": [
+            "hand over",
+            "handed over",
+            "handing over",
+            "handover"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "Hi! Quick check on the client deck—are we still looking good to send it out by Thursday afternoon?",
+        "cn": "嗨！快速确认下客户汇报PPT——我们周四下午发出去还来得及吗？",
+        "hint": {
+          "tipCn": "坦诚说明目前进度，如果时间偏紧可以礼貌商量微调排期或先发初版",
+          "starterHint": "To be honest, it's a bit tight because...",
+          "keyPhrases": [
+            "a bit tight",
+            "push back",
+            "first draft",
+            "Friday morning"
+          ],
+          "referenceAnswer": "To be honest, it's a bit tight because we're still updating the numbers. Could we push back the final version to Friday morning?",
+          "sampleCn": "说实话时间有点紧，因为我们还在更新数据。终稿能推迟到周五早上发吗？"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Thanks for flagging that early! Friday morning works as long as I can review the draft by Thursday noon. Does that sound realistic?",
+          "cn": "谢谢你提前说！只要我周四中午前能看到初稿，周五早上发完全可以。这样安排可行吗？",
+          "hint": {
+            "tipCn": "确认周四中午前交初稿没问题，并且顺便提出下周想请一天假",
+            "starterHint": "Yes, definitely! Also, I wanted to give you a heads-up about...",
+            "keyPhrases": [
+              "definitely doable",
+              "give you a heads-up",
+              "take a day off",
+              "next Friday"
+            ],
+            "referenceAnswer": "Yes, Thursday noon is definitely doable! Also, I wanted to give you a heads-up that I'd like to take next Friday off.",
+            "sampleCn": "没问题，周四中午肯定搞定！另外想提前跟你说一声，我下周五想请一天假。"
+          }
+        },
+        {
+          "en": "Next Friday should be fine! How do you plan to handle any urgent questions while you're away?",
+          "cn": "下周五应该没问题！你不在的时候如果有紧急问题，打算怎么交接呀？",
+          "hint": {
+            "tipCn": "说明你会提前写好交接文档并拜托哪位同事临时照看",
+            "starterHint": "I'll wrap up my main tasks beforehand and hand over...",
+            "keyPhrases": [
+              "hand over",
+              "checklist",
+              "cover for me",
+              "before I head out"
+            ],
+            "referenceAnswer": "I'll finish my main tasks beforehand and hand over a clear checklist to Tom before I head out.",
+            "sampleCn": "我出发前会把主要工作先做完，并把一份清晰的交接清单交给 Tom。"
+          }
+        },
+        {
+          "en": "Sounds super organized—go ahead and submit the leave request in the system, and I'll approve it right away.",
+          "cn": "安排得很周全——你直接在系统里提请假申请吧，我马上批。",
+          "hint": {
+            "tipCn": "感谢主管的支持并表示马上去提申请",
+            "starterHint": "Awesome, thanks so much! I'll submit it...",
+            "keyPhrases": [
+              "appreciate it",
+              "right away",
+              "leave request",
+              "keep everything updated"
+            ],
+            "referenceAnswer": "Awesome, I really appreciate it! I'll submit the leave request right away and keep the doc updated.",
+            "sampleCn": "太好了，非常感谢！我马上提请假申请，也会随时保持文档最新。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "work-ch-4",
+      "orderIndex": 4,
+      "title": "Asking for Help & Saying No",
+      "titleCn": "礼貌求助与温和拒绝",
+      "topicTag": "职场边界",
+      "scenarioDesc": "临近下班同事发消息想临时加塞一个小需求，你手头已经排满了，既要礼貌守住边界又要给出建设性替代方案。",
+      "partnerName": "Kevin",
+      "partnerRole": "跨部门合作同事，经常有临时需求",
+      "phrases": [
+        {
+          "phrase": "have a lot on my plate",
+          "meaningCn": "手头事情排得满满的",
+          "matchPatterns": [
+            "on my plate",
+            "a lot on my plate",
+            "full plate"
+          ]
+        },
+        {
+          "phrase": "give someone a hand",
+          "meaningCn": "帮某人一把",
+          "matchPatterns": [
+            "give you a hand",
+            "lend a hand",
+            "give a hand"
+          ]
+        },
+        {
+          "phrase": "circle back",
+          "meaningCn": "稍后再回过头来沟通",
+          "matchPatterns": [
+            "circle back",
+            "circling back"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "Hey! Sorry to bug you last minute, but could you possibly pull together a quick data summary for our client before 6 p.m. today?",
+        "cn": "嘿！不好意思临时打扰你，你今天六点前能顺手帮我们拉一份给客户的简短数据汇总吗？",
+        "hint": {
+          "tipCn": "礼貌表示理解，但坦诚说明今天手头已经满了，问清楚最晚截止时间或提议明天上午处理",
+          "starterHint": "I'd love to help, but I have a lot on my plate today...",
+          "keyPhrases": [
+            "have a lot on my plate",
+            "urgent deadline",
+            "tomorrow morning",
+            "how urgent"
+          ],
+          "referenceAnswer": "I'd love to help, but I already have a lot on my plate before 6 p.m. Could this wait until tomorrow morning?",
+          "sampleCn": "我很想帮忙，但我今天六点前手头事情已经排满了。这个能等到明天上午吗？"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Ah gotcha, I totally get it! We actually need the rough numbers for a 9 a.m. call tomorrow—even a super brief version would save us.",
+          "cn": "啊明白明白，完全理解！其实我们明早九点开会要看个大概数字——哪怕非常简略的一版也能救急。",
+          "hint": {
+            "tipCn": "提出一个折中方案：比如发模板/数据源让对方先用，或者明确说今晚只能发核心两项数字",
+            "starterHint": "In that case, I can send you...",
+            "keyPhrases": [
+              "in that case",
+              "key numbers",
+              "template",
+              "give you a hand"
+            ],
+            "referenceAnswer": "In that case, I can share the raw dashboard link right now and give you a hand with the top three numbers before I leave.",
+            "sampleCn": "既然这样，我现在先把原始看板链接发给你，下班前顺手帮你拉出最核心的三个数字。"
+          }
+        },
+        {
+          "en": "That would honestly be a lifesaver! And if I run into any weird chart filters, can I ping you quickly?",
+          "cn": "那真是帮大忙了！如果我碰到什么奇怪的图表筛选条件，能快速发消息问你一下吗？",
+          "hint": {
+            "tipCn": "友好答应并清晰告知你几点前在线、几点后明天再看",
+            "starterHint": "Of course! Feel free to ping me before...",
+            "keyPhrases": [
+              "feel free to",
+              "circle back",
+              "happy to help",
+              "first thing tomorrow"
+            ],
+            "referenceAnswer": "Of course! Feel free to ping me before 6:30, and if anything else comes up we can circle back first thing tomorrow.",
+            "sampleCn": "当然可以！六点半前随时发消息找我，还有其他问题咱们明早一上班再接着沟通。"
+          }
+        },
+        {
+          "en": "Deal! I really appreciate you being so flexible—coffee's on me next time!",
+          "cn": "一言为定！太感谢你这么配合了——下次我请你喝咖啡！",
+          "hint": {
+            "tipCn": "轻松幽默地回应对方，保持良好的跨部门合作氛围",
+            "starterHint": "Haha deal! I'll definitely hold you to...",
+            "keyPhrases": [
+              "no problem at all",
+              "anytime",
+              "iced latte",
+              "good luck with the call"
+            ],
+            "referenceAnswer": "Haha deal, I'll take an iced latte! No problem at all, and good luck with the 9 a.m. call tomorrow.",
+            "sampleCn": "哈哈一言为定，我要冰拿铁！完全没问题，祝你们明早九点的电话会顺利。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "work-ch-5",
+      "orderIndex": 5,
+      "title": "Work-Life Balance",
+      "titleCn": "工作与生活平衡",
+      "topicTag": "职场松弛感",
+      "scenarioDesc": "和信任的职场朋友聊聊下班后怎么真正断开工作消息、避免职业倦怠。",
+      "partnerName": "Hannah",
+      "partnerRole": "同样在摸索工作生活平衡的职场好友",
+      "phrases": [
+        {
+          "phrase": "burn out",
+          "meaningCn": "精疲力竭，职业倦怠",
+          "matchPatterns": [
+            "burn out",
+            "burned out",
+            "burnt out",
+            "burnout"
+          ]
+        },
+        {
+          "phrase": "switch off",
+          "meaningCn": "关闭工作状态，彻底放松",
+          "matchPatterns": [
+            "switch off",
+            "switching off",
+            "unplug"
+          ]
+        },
+        {
+          "phrase": "set boundaries",
+          "meaningCn": "设定界限",
+          "matchPatterns": [
+            "set boundaries",
+            "setting boundaries",
+            "clear boundaries"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "Be honest—do you still check work messages after dinner, or are you good at switching off once you leave?",
+        "cn": "说实话——你吃过晚饭还会看工作消息吗，还是下班后就能干脆切换回生活状态？",
+        "hint": {
+          "tipCn": "聊聊自己下班后看工作群的真实习惯，以及会不会因此感到疲惫",
+          "starterHint": "Honestly, I try to switch off, but...",
+          "keyPhrases": [
+            "switch off",
+            "mute notifications",
+            "check my phone",
+            "hard to ignore"
+          ],
+          "referenceAnswer": "Honestly, I try to switch off after 7 p.m., so I mute work notifications unless there's an urgent launch.",
+          "sampleCn": "老实说，我尽量晚上七点以后就切换回生活状态，除非有紧急上线否则都会静音工作通知。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "Muting notifications is such a game changer! Lately I've felt a little close to burning out. What helps you recharge when work gets intense?",
+          "cn": "把通知静音真的太有用啦！我最近有点快被掏空的感觉。工作很赶的时候，你靠什么给自己充电？",
+          "hint": {
+            "tipCn": "分享一两个真正让你恢复精力的方式（运动、散步、做饭、彻底远离屏幕）",
+            "starterHint": "Whenever I start feeling burned out, I...",
+            "keyPhrases": [
+              "burn out",
+              "recharge",
+              "step away from screens",
+              "clear my head"
+            ],
+            "referenceAnswer": "Whenever I start feeling burned out, I go for a long walk without headphones just to clear my head.",
+            "sampleCn": "每当我感觉快要倦怠时，就会不戴耳机出去长走一圈，放空一下大脑。"
+          }
+        },
+        {
+          "en": "That sounds grounding. Do you think it's hard to set boundaries at work without seeming unhelpful?",
+          "cn": "听起来很治愈。你觉得在职场上既要设定边界又不想显得不好配合，难不难？",
+          "hint": {
+            "tipCn": "说说你的职场心得：比如提前沟通预期、工作时间内高效回应，下班就不必内疚",
+            "starterHint": "It used to feel awkward, but I've learned that...",
+            "keyPhrases": [
+              "set boundaries",
+              "communicate clearly",
+              "respect your time",
+              "productive"
+            ],
+            "referenceAnswer": "It used to feel awkward, but I've found that if you communicate clearly and deliver on time, people actually respect your boundaries.",
+            "sampleCn": "以前确实会觉得不好意思，但我发现只要沟通清楚、按时交付，大家其实很尊重你的边界。"
+          }
+        },
+        {
+          "en": "Totally agree! Let's both promise not to open our laptops this Sunday, deal?",
+          "cn": "完全同意！咱们约定这周日都不许打开工作电脑，一言为定？",
+          "hint": {
+            "tipCn": "爽快答应这个约定，顺便聊聊周日打算做点什么开心的事",
+            "starterHint": "Deal! No laptops this Sunday—I'm going to...",
+            "keyPhrases": [
+              "deal",
+              "disconnect",
+              "enjoy the weekend",
+              "recharge"
+            ],
+            "referenceAnswer": "Deal! No laptops this Sunday—I'm going to disconnect completely and spend the afternoon reading in a café.",
+            "sampleCn": "一言为定！这周日绝不碰电脑——我要彻底断联，下午去咖啡馆看书。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "work-ch-6",
+      "orderIndex": 6,
+      "title": "Welcoming a New Teammate",
+      "titleCn": "新同事破冰聊天",
+      "topicTag": "团队破冰",
+      "scenarioDesc": "团队刚来了一位新同事，主动在聊天里热情欢迎、聊聊入职第一周的感受并介绍附近好吃的午餐。",
+      "partnerName": "Leo",
+      "partnerRole": "刚入职三天的新同事，友好又略带紧张",
+      "phrases": [
+        {
+          "phrase": "settle in",
+          "meaningCn": "安顿下来，逐渐适应新环境",
+          "matchPatterns": [
+            "settle in",
+            "settling in",
+            "settled in"
+          ]
+        },
+        {
+          "phrase": "show someone around",
+          "meaningCn": "带某人熟悉周围环境",
+          "matchPatterns": [
+            "show you around",
+            "showing you around",
+            "show around"
+          ]
+        },
+        {
+          "phrase": "feel free to",
+          "meaningCn": "尽管，随时可以（做某事）",
+          "matchPatterns": [
+            "feel free to",
+            "don't hesitate to"
+          ]
+        }
+      ],
+      "openingTurn": {
+        "en": "Hi! Thanks for adding me to the team channel. It's only my third day here, so I'm still figuring out where everything is!",
+        "cn": "嗨！谢谢拉我进团队频道。我才入职第三天，好多东西还在摸索中呢！",
+        "hint": {
+          "tipCn": "热情欢迎对方，安抚他第一周信息量大很正常，随时可以找你问问题",
+          "starterHint": "Welcome to the team! Don't worry at all—...",
+          "keyPhrases": [
+            "welcome aboard",
+            "settle in",
+            "feel free to",
+            "first week"
+          ],
+          "referenceAnswer": "Welcome aboard, Leo! Don't worry at all—it takes a couple of weeks to settle in, so feel free to ask me anything.",
+          "sampleCn": "欢迎加入团队，Leo！别担心，适应新环境都需要两周时间，有任何问题随时问我。"
+        }
+      },
+      "fallbackTurns": [
+        {
+          "en": "That's a huge relief to hear! Everyone has been super friendly so far. By the way, where do people usually go for lunch around here?",
+          "cn": "听你这么说我就放心多了！目前大家人都超好。对了，大家平时午饭都在附近哪儿吃呀？",
+          "hint": {
+            "tipCn": "推荐公司附近一两家不错的午餐去处，并主动邀请他中午一起去",
+            "starterHint": "There are actually a few great spots nearby! I can...",
+            "keyPhrases": [
+              "show you around",
+              "right across the street",
+              "grab lunch together",
+              "great noodles"
+            ],
+            "referenceAnswer": "There's a great noodle place right across the street and a nice salad bar downstairs. I'd love to show you around at lunchtime!",
+            "sampleCn": "马路对面有家很赞的面馆，楼下还有一家不错的沙拉吧。中午我带你转转吧！"
+          }
+        },
+        {
+          "en": "I'd love that, count me in! How long have you been with the company yourself?",
+          "cn": "太好了，算我一个！你自己来公司多久啦？",
+          "hint": {
+            "tipCn": "说说自己待了多久，以及最喜欢团队的哪一点",
+            "starterHint": "I've been here for about...",
+            "keyPhrases": [
+              "almost two years",
+              "supportive team",
+              "learn a lot",
+              "enjoy working here"
+            ],
+            "referenceAnswer": "I've been here for almost two years now. The team is really supportive, so I think you're going to enjoy it here.",
+            "sampleCn": "我来这儿快两年了。团队氛围非常友好互助，我觉得你在这里会很开心的。"
+          }
+        },
+        {
+          "en": "Awesome, that makes me even more excited! Shall I meet you by the lobby around 12:15?",
+          "cn": "太棒了，我更期待啦！那我12点15分在大堂等你？",
+          "hint": {
+            "tipCn": "愉快确认时间和地点，结束这次轻松破冰",
+            "starterHint": "Sounds like a plan! See you...",
+            "keyPhrases": [
+              "sounds like a plan",
+              "see you then",
+              "by the lobby",
+              "looking forward to"
+            ],
+            "referenceAnswer": "Sounds like a plan! See you by the lobby at 12:15—looking forward to chatting more.",
+            "sampleCn": "就这么定了！12点15分在大堂见，很期待再多聊聊。"
+          }
+        }
+      ]
+    }
+  ]
+}

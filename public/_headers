@@ -1,0 +1,16 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/data/wordlink/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/wordbooks/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/images/*
+  Cache-Control: public, max-age=604800
+
+/sounds/*
+  Cache-Control: public, max-age=2592000, immutable

@@ -1,5 +1,38 @@
 [
   {
+    "id": "ngsl-spoken-721",
+    "title": "NGSL-Spoken-721 个核心口语词",
+    "shortLabel": "NGSL-S",
+    "subLabel": "721 口语词",
+    "category": "核心口语词表",
+    "description": "权威语言学 NGSL-Spoken (1.2) 精选 721 个最高频口语核心词，按真实口语词频排序，掌握即可覆盖日常英文对话 90% 词汇。",
+    "wordCount": 721,
+    "file": "/wordbooks/ngsl-spoken-721.json",
+    "coverTheme": "emerald"
+  },
+  {
+    "id": "ngsl-core-2809",
+    "title": "NGSL 核心总表（2,809 词）",
+    "shortLabel": "NGSL 1.2",
+    "subLabel": "2809 核心词",
+    "category": "核心口语词表",
+    "description": "New General Service List 1.2 官方完整核心总表（2,809 词），按 SFI 科学词频排序，覆盖一般英语文本与对话约 92% 词汇。",
+    "wordCount": 2809,
+    "file": "/wordbooks/ngsl-core-2809.json",
+    "coverTheme": "cyan"
+  },
+  {
+    "id": "oxford-3000",
+    "title": "牛津 3000 核心词",
+    "shortLabel": "OXFORD",
+    "subLabel": "牛津 3000",
+    "category": "核心口语词表",
+    "description": "牛津大学出版社美式英语 Oxford 3000 权威核心词表（去重精编 2,978 词），A1–B2 听说读写最优先掌握的核心词汇。",
+    "wordCount": 2978,
+    "file": "/wordbooks/oxford-3000.json",
+    "coverTheme": "orange"
+  },
+  {
     "id": "cet4-core",
     "title": "四级真题核心词",
     "shortLabel": "CET-4",
@@ -130,16 +163,5 @@
     "wordCount": 1000,
     "file": "/wordbooks/daily-3000-t3.json",
     "coverTheme": "violet"
-  },
-  {
-    "id": "spoken-phrases-500",
-    "title": "地道口语与聊天短语 500 组",
-    "shortLabel": "PHRASES",
-    "subLabel": "口语 500 组",
-    "category": "地道口语短语",
-    "description": "精选 500 组母语者日常对话、职场协作、发消息与社交必备地道短语（如 get back to you / not quite sure / make sense）。",
-    "wordCount": 500,
-    "file": "/wordbooks/spoken-phrases-500.json",
-    "coverTheme": "orange"
   }
 ]

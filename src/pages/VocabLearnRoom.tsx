@@ -19,20 +19,28 @@ import {
   Lightbulb,
   Loader2,
   Maximize2,
-  Minimize2,
   Mic,
+  Minimize2,
+  Moon,
   RefreshCw,
   RotateCcw,
   Settings,
   Sparkles,
+  Sun,
   Undo2,
   Volume2,
   X,
 } from 'lucide-react';
+import { CollapsibleRoomHeader } from '../components/CollapsibleRoomHeader';
+import { IdlePauseSettingControl } from '../components/IdlePauseSettingControl';
 import { IdleReminderModal } from '../components/IdleReminderModal';
+import { RoomModalShell } from '../components/RoomModalShell';
 import { TypingKeyboardHands, type KeyFlashEvent } from '../components/TypingKeyboardHands';
 import { WordDetailPopover, type WordPopoverData } from '../components/WordDetailPopover';
+import { useFullscreen } from '../hooks/useFullscreen';
+import { useMobileRoomViewport } from '../hooks/useMobileRoomViewport';
 import { api } from '../lib/api';
+import { formatPlatformShortcut, formatTimer } from '../lib/format';
 import { soundEngine } from '../lib/sound';
 import {
   getUnifiedUsUkVoiceList,
@@ -40,6 +48,7 @@ import {
   prefetchSpeech,
   resolvePreferredVoiceForAccent,
   stopCurrentSpeech,
+  warmActiveTtsIfNeeded,
 } from '../lib/speech';
 import type { AppSettingsData, VocabPlanSummary, WordbookEntry } from '../types';
 
@@ -88,12 +97,6 @@ function savePrefs(p: VocabLearnPrefs): void {
   } catch {
     // ignore
   }
-}
-
-function formatTimer(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 function normalizeCompare(text: string, ignoreApostrophe: boolean): string {
@@ -184,7 +187,14 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
   const [ignoredSearch, setIgnoredSearch] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
+  const {
+    isMobile,
+    navCollapsed,
+    toggleNav,
+    handleMainScroll,
+    roomStyle,
+  } = useMobileRoomViewport();
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [savedWordsMap, setSavedWordsMap] = useState<Record<string, boolean>>({});
@@ -195,7 +205,7 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
   const wordStartTimeRef = useRef<number>(Date.now());
   const lastActivityAtRef = useRef<number>(Date.now());
-  const sessionSavedRef = useRef<boolean>(false);
+  const savedSnapshotRef = useRef({ words: 0, correct: 0, wrong: 0, sec: 0 });
   const advancingRef = useRef<boolean>(false);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -315,12 +325,14 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
     return () => window.clearInterval(id);
   }, [isVocabFinished, idlePaused, idleReminderEnabled, idleReminderMinutes]);
 
-  // Fullscreen sync
+  // Track pointer/touch activity so idle pause only triggers on true inactivity
   useEffect(() => {
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
+    const bump = () => {
+      if (!idlePaused) lastActivityAtRef.current = Date.now();
+    };
+    window.addEventListener('pointerdown', bump, true);
+    return () => window.removeEventListener('pointerdown', bump, true);
+  }, [idlePaused]);
 
   const currentQueue = phase === 'new' ? newQueue : reviewQueue;
   const currentItem: QueueItem | null = currentQueue[0] || null;
@@ -377,12 +389,17 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
     }
   }, [currentWord?.w, currentItem?.isRetry, phase]);
 
-  // Prefetch next 2 words' cloud HD audio for instant zero-latency playback
+  // Warm up remote TTS & prefetch next 3 words + current example sentence for 0ms playback
   useEffect(() => {
-    const next1 = currentQueue[1]?.entry.w;
-    const next2 = currentQueue[2]?.entry.w;
-    if (next1) prefetchSpeech(next1, settings.accent);
-    if (next2) prefetchSpeech(next2, settings.accent);
+    warmActiveTtsIfNeeded();
+    for (let i = 1; i <= 3; i++) {
+      const w = currentQueue[i]?.entry.w;
+      if (w) prefetchSpeech(w, settings.accent);
+    }
+    const curExample = currentQueue[0]?.entry.ex?.[0]?.[0];
+    if (curExample) {
+      prefetchSpeech(curExample, settings.accent);
+    }
   }, [currentQueue, settings.accent, settings.preferredUsVoice, settings.preferredUkVoice]);
 
   // Trigger confetti celebration
@@ -401,40 +418,92 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
     }
   }, [prefs.fireworksOn]);
 
-  // Persist session before exiting
-  const persistSessionIfNeeded = useCallback(async () => {
-    if (sessionSavedRef.current || wordsStudiedCount <= 0) return;
-    sessionSavedRef.current = true;
-    try {
-      await api.saveVocabSession({
-        planId: plan.id,
-        bookId: plan.bookId,
-        bookTitle: plan.bookTitle,
-        mode: prefs.mode,
-        phase,
-        wordsStudied: wordsStudiedCount,
-        correctCount,
-        wrongCount,
-        accuracy,
-        maxCombo,
-        durationSeconds: Math.max(1, elapsedSec),
-      });
-    } catch {
-      // ignore non-critical
-    }
-  }, [
+  // Persist delta session on batch completion, pagehide, or exit (no duplicate or lost records)
+  const latestMetricsRef = useRef({
     wordsStudiedCount,
-    plan.id,
-    plan.bookId,
-    plan.bookTitle,
-    prefs.mode,
-    phase,
     correctCount,
     wrongCount,
-    accuracy,
     maxCombo,
     elapsedSec,
-  ]);
+    mode: prefs.mode,
+    phase,
+  });
+  latestMetricsRef.current = {
+    wordsStudiedCount,
+    correctCount,
+    wrongCount,
+    maxCombo,
+    elapsedSec,
+    mode: prefs.mode,
+    phase,
+  };
+
+  const persistSessionIfNeeded = useCallback(
+    async (keepalive = false) => {
+      const cur = latestMetricsRef.current;
+      const snap = savedSnapshotRef.current;
+      const deltaWords = cur.wordsStudiedCount - snap.words;
+      if (deltaWords <= 0) return;
+
+      const deltaCorrect = Math.max(0, cur.correctCount - snap.correct);
+      const deltaWrong = Math.max(0, cur.wrongCount - snap.wrong);
+      const deltaSec = Math.max(1, cur.elapsedSec - snap.sec);
+      const deltaTotal = deltaCorrect + deltaWrong;
+      const deltaAccuracy = deltaTotal > 0 ? Math.round((deltaCorrect / deltaTotal) * 100) : 100;
+
+      // Snapshot synchronously BEFORE awaiting to prevent concurrent duplicate writes
+      savedSnapshotRef.current = {
+        words: cur.wordsStudiedCount,
+        correct: cur.correctCount,
+        wrong: cur.wrongCount,
+        sec: cur.elapsedSec,
+      };
+
+      try {
+        await api.saveVocabSession(
+          {
+            planId: plan.id,
+            bookId: plan.bookId,
+            bookTitle: plan.bookTitle,
+            mode: cur.mode,
+            phase: cur.phase,
+            wordsStudied: deltaWords,
+            correctCount: deltaCorrect,
+            wrongCount: deltaWrong,
+            accuracy: deltaAccuracy,
+            maxCombo: cur.maxCombo,
+            durationSeconds: deltaSec,
+          },
+          { keepalive }
+        );
+      } catch {
+        // Restore snapshot on non-keepalive failure so retry on exit works
+        if (!keepalive) {
+          savedSnapshotRef.current = snap;
+        }
+      }
+    },
+    [plan.id, plan.bookId, plan.bookTitle]
+  );
+
+  // Auto-persist when a batch finishes (so closing tab after completion never loses the record)
+  useEffect(() => {
+    if (isVocabFinished && wordsStudiedCount > savedSnapshotRef.current.words) {
+      void persistSessionIfNeeded(false);
+    }
+  }, [isVocabFinished, wordsStudiedCount, persistSessionIfNeeded]);
+
+  // Flush session on tab close / refresh
+  useEffect(() => {
+    const onPageHide = () => {
+      void persistSessionIfNeeded(true);
+    };
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, [persistSessionIfNeeded]);
 
   const handleExit = useCallback(async () => {
     stopCurrentSpeech();
@@ -445,7 +514,7 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
         // ignore
       }
     }
-    await persistSessionIfNeeded();
+    await persistSessionIfNeeded(false);
     onExit();
   }, [persistSessionIfNeeded, onExit]);
 
@@ -660,36 +729,6 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
   // Global keyboard listener (shortcuts + typing)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey;
-
-      // Shortcuts: Cmd/Ctrl + P (play audio - MUST prevent print!)
-      if (mod && e.key.toLowerCase() === 'p') {
-        e.preventDefault();
-        playWordAudio();
-        return;
-      }
-      // Cmd/Ctrl + A (peek answer — don't hijack select-all inside inputs or open overlays!)
-      if (mod && e.key.toLowerCase() === 'a') {
-        const tag = (document.activeElement as HTMLElement | null)?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || ignoredModalOpen || detailOpen || modeModalOpen) {
-          return;
-        }
-        e.preventDefault();
-        setPeekAnswer((v) => !v);
-        return;
-      }
-      // Cmd/Ctrl + D (toggle detail drawer)
-      if (mod && e.key.toLowerCase() === 'd') {
-        e.preventDefault();
-        setDetailOpen((v) => !v);
-        return;
-      }
-      // Cmd/Ctrl + K (toggle virtual keyboard guide)
-      if (mod && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        updatePref('showKeyboardGuide', !prefs.showKeyboardGuide);
-        return;
-      }
       if (e.key === 'Escape') {
         if (lookupPopover) {
           setLookupPopover(null);
@@ -714,7 +753,45 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
         return;
       }
 
-      if (idlePaused || mod || e.altKey || modeModalOpen || settingsOpen || ignoredModalOpen || lookupPopover) return;
+      // Block ALL room shortcuts & typing while idle pause or blocking modals are open
+      if (idlePaused || modeModalOpen || settingsOpen || ignoredModalOpen || lookupPopover) return;
+
+      const mod = e.metaKey || e.ctrlKey;
+
+      // Shortcuts: Cmd/Ctrl + P (play audio - MUST prevent print!)
+      if (mod && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        markActivity();
+        playWordAudio();
+        return;
+      }
+      // Cmd/Ctrl + A (peek answer — don't hijack select-all inside inputs or open overlays!)
+      if (mod && e.key.toLowerCase() === 'a') {
+        const tag = (document.activeElement as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || detailOpen) {
+          return;
+        }
+        e.preventDefault();
+        markActivity();
+        setPeekAnswer((v) => !v);
+        return;
+      }
+      // Cmd/Ctrl + D (toggle detail drawer)
+      if (mod && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        markActivity();
+        setDetailOpen((v) => !v);
+        return;
+      }
+      // Cmd/Ctrl + K (toggle virtual keyboard guide)
+      if (mod && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        markActivity();
+        updatePref('showKeyboardGuide', !prefs.showKeyboardGuide);
+        return;
+      }
+
+      if (mod || e.altKey) return;
       if (!currentWord) return;
       markActivity();
 
@@ -746,7 +823,7 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
         return;
       }
 
-      if (e.key.length === 1 && /^[a-zA-Z0-9 '\-.,?!]$/.test(e.key)) {
+      if (e.key.length === 1 && /^[a-zA-Z0-9 '\-.,?!()/]$/.test(e.key)) {
         e.preventDefault();
         handleTypedChar(e.key);
       }
@@ -771,17 +848,14 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
     handleTypedChar,
   ]);
 
-  // Switch Phase with exact juyouenglish guard toast
+  // Allow switching freely between 新词 and 复习 anytime (follows SRS review-first best practice!)
   const handleSelectPhase = (nextPhase: VocabStudyPhase) => {
     if (nextPhase === phase) return;
-    if (nextPhase === 'review' && newQueue.length > 0) {
-      showToast('请先完成今日新词，完成后即可开始复习');
-      return;
-    }
     if (nextPhase === 'review' && reviewQueue.length === 0) {
       showToast('当前暂无待复习单词');
       return;
     }
+    markActivity();
     setPhase(nextPhase);
   };
 
@@ -959,18 +1033,6 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
     }
   };
 
-  const toggleFullscreen = async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
-      }
-    } catch {
-      // ignore
-    }
-  };
-
   // Determine next expected raw character for the dual-hand keyboard guide
   const nextExpectedRawChar = useMemo(() => {
     if (!currentWord || prefs.mode !== 'follow') return '';
@@ -992,8 +1054,8 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
     });
   }, [ignoredWords, ignoredSearch, entryByLowerMap]);
 
-  const isLight = prefs.lightMode;
-  const activeIpa = settings.accent === 'uk' ? currentWord?.uk || currentWord?.us : currentWord?.us || currentWord?.uk;
+  // Unified with global settings.theme so switching theme anywhere stays consistent
+  const isLight = settings.theme === 'light';
   const cardGradient = currentWord
     ? CARD_GRADIENTS[hashString(currentWord.w) % CARD_GRADIENTS.length]
     : CARD_GRADIENTS[0];
@@ -1006,8 +1068,8 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
     if (!prefs.showLengthHint) {
       return (
         <div
-          onClick={() => mobileInputRef.current?.focus()}
-          className={`mx-auto mt-3 flex min-h-[60px] min-w-[260px] max-w-xl items-center justify-center border-b-2 px-4 text-3xl sm:text-4xl font-bold tracking-wider transition cursor-text ${
+          onClick={() => mobileInputRef.current?.focus({ preventScroll: true })}
+          className={`mx-auto mt-2 sm:mt-3 flex min-h-[52px] sm:min-h-[60px] w-full max-w-xl items-center justify-center border-b-2 px-4 text-2xl sm:text-4xl font-bold tracking-wider transition cursor-text ${
             wordPassedFlash
               ? 'border-emerald-400 text-emerald-400'
               : shakeWrong
@@ -1029,8 +1091,8 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
     const chars = currentWord.w.split('');
     return (
       <div
-        onClick={() => mobileInputRef.current?.focus()}
-        className={`mx-auto mt-3 flex max-w-2xl flex-wrap items-center justify-center gap-x-1.5 gap-y-3 border-b-2 pb-3 px-4 transition cursor-text ${
+        onClick={() => mobileInputRef.current?.focus({ preventScroll: true })}
+        className={`mx-auto mt-2 sm:mt-3 flex max-w-2xl flex-wrap items-center justify-center gap-x-1.5 gap-y-2.5 sm:gap-y-3 border-b-2 pb-2.5 sm:pb-3 px-4 transition cursor-text ${
           wordPassedFlash
             ? 'border-emerald-400'
             : shakeWrong
@@ -1098,19 +1160,20 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
 
   return (
     <div
-      className={`relative flex h-screen w-full flex-col overflow-hidden transition-colors duration-300 select-none ${
+      style={
+        !isLight
+          ? {
+              ...roomStyle,
+              backgroundImage:
+                'radial-gradient(circle at 50% 0%, rgba(37,99,235,0.16), transparent 55%), radial-gradient(circle at 80% 100%, rgba(14,165,233,0.09), transparent 45%)',
+            }
+          : roomStyle
+      }
+      className={`relative flex w-full max-w-full flex-col overflow-hidden transition-colors duration-300 select-none ${
         isLight
           ? 'bg-[#f4f7fb] text-slate-900'
           : 'bg-[#081020] text-slate-100'
       }`}
-      style={
-        !isLight
-          ? {
-              backgroundImage:
-                'radial-gradient(circle at 50% 0%, rgba(37,99,235,0.16), transparent 55%), radial-gradient(circle at 80% 100%, rgba(14,165,233,0.09), transparent 45%)',
-            }
-          : undefined
-      }
     >
       {/* Hidden input for seamless mobile virtual keyboard input on phones */}
       <input
@@ -1135,7 +1198,7 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
         autoComplete="off"
         spellCheck={false}
         aria-label="移动键盘输入框"
-        className="sr-only"
+        className="fixed left-0 top-0 h-px w-px opacity-0 pointer-events-none"
       />
 
       {/* Toast Banner */}
@@ -1146,9 +1209,16 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
         </div>
       )}
 
-      {/* ==================== TOP HEADER BAR (1:1 VocabLearn) ==================== */}
+      {/* ==================== TOP HEADER BAR (Animated Collapsible on Mobile) ==================== */}
+      <CollapsibleRoomHeader
+        collapsed={navCollapsed}
+        onToggle={toggleNav}
+        onBack={() => void handleExit()}
+        backLabel="退出学习"
+        isLight={isLight}
+      >
       <header
-        className={`relative z-30 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b ${
+        className={`relative z-30 flex flex-wrap items-center justify-between gap-1.5 sm:gap-3 px-2.5 sm:px-6 py-2 sm:py-3.5 border-b ${
           isLight ? 'border-slate-200 bg-white/90' : 'border-white/8 bg-[#0b1529]/80'
         } backdrop-blur-md`}
       >
@@ -1222,12 +1292,12 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
           </div>
         </div>
 
-        {/* Right Controls: Mode Dropdown + New/Review Pill + Ignore Word + Fullscreen + Settings */}
-        <div className="flex items-center gap-2">
+        {/* Right Controls: Mode Dropdown + New/Review Pill + Ignored + Theme + Fullscreen + Settings */}
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-full">
           {/* Mode Dropdown Trigger */}
           <button
             onClick={() => setModeModalOpen(true)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 sm:px-3 py-1.5 text-xs font-bold transition cursor-pointer shrink-0 ${
               isLight
                 ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                 : 'border-white/12 bg-white/6 text-slate-100 hover:bg-white/12'
@@ -1244,13 +1314,13 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
 
           {/* Phase Segmented Pill: 新词 N | 复习 */}
           <div
-            className={`inline-flex items-center rounded-xl p-0.5 border text-xs font-bold ${
+            className={`inline-flex items-center rounded-xl p-0.5 border text-xs font-bold shrink-0 ${
               isLight ? 'border-slate-200 bg-slate-100' : 'border-white/10 bg-white/5'
             }`}
           >
             <button
               onClick={() => handleSelectPhase('new')}
-              className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+              className={`rounded-lg px-2 sm:px-2.5 py-1 transition cursor-pointer whitespace-nowrap ${
                 phase === 'new'
                   ? 'bg-blue-600 text-white shadow-xs'
                   : isLight
@@ -1262,7 +1332,7 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
             </button>
             <button
               onClick={() => handleSelectPhase('review')}
-              className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+              className={`rounded-lg px-2 sm:px-2.5 py-1 transition cursor-pointer whitespace-nowrap ${
                 phase === 'review'
                   ? 'bg-blue-600 text-white shadow-xs'
                   : isLight
@@ -1274,12 +1344,13 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
             </button>
           </div>
 
-          {/* Ignore Word Manager Button (right beside 新词 | 复习) */}
+          {/* 忽略词管理 Button */}
           <button
             type="button"
             onClick={() => setIgnoredModalOpen(true)}
             title="查看或恢复已忽略单词"
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+            aria-label="忽略词管理"
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-2 sm:px-2.5 py-1.5 text-xs font-bold transition cursor-pointer shrink-0 whitespace-nowrap ${
               ignoredWords.length > 0
                 ? isLight
                   ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
@@ -1290,7 +1361,8 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
             }`}
           >
             <Ban className="h-3.5 w-3.5" />
-            <span>Ignore Word</span>
+            <span className="hidden sm:inline">忽略词管理</span>
+            <span className="sm:hidden">忽略词</span>
             {ignoredWords.length > 0 && (
               <span className="rounded-full bg-amber-500/25 px-1.5 py-0.2 text-[10px] font-extrabold">
                 {ignoredWords.length}
@@ -1298,11 +1370,26 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
             )}
           </button>
 
+          {/* Theme Toggle (Unified with Global Theme) */}
+          <button
+            type="button"
+            onClick={() => void onUpdateSettings({ theme: isLight ? 'dark' : 'light' })}
+            title={isLight ? '切换深色模式' : '切换浅色模式'}
+            aria-label={isLight ? '切换深色模式' : '切换浅色模式'}
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer ${
+              isLight
+                ? 'border-slate-200 bg-white text-amber-500 hover:bg-slate-100'
+                : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-amber-300'
+            }`}
+          >
+            {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+          </button>
+
           {/* Fullscreen Button */}
           <button
             onClick={() => void toggleFullscreen()}
             aria-label="切换全屏"
-            className={`hidden sm:flex h-8 w-8 items-center justify-center rounded-xl border transition cursor-pointer ${
+            className={`hidden sm:flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer ${
               isLight
                 ? 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
                 : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
@@ -1311,261 +1398,39 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
             {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </button>
 
-          {/* Settings Gear Button + Popover */}
-          <div className="relative">
-            <button
-              onClick={() => setSettingsOpen((v) => !v)}
-              aria-label="背词设置"
-              className={`flex h-8 w-8 items-center justify-center rounded-xl border transition cursor-pointer ${
-                settingsOpen
-                  ? 'border-blue-500 bg-blue-600 text-white'
-                  : isLight
-                    ? 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
-                    : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <Settings className="h-4 w-4" />
-            </button>
-
-            {settingsOpen && (
-              <div
-                className={`absolute right-0 top-11 z-50 w-72 rounded-2xl border p-4 shadow-2xl ${
-                  isLight
-                    ? 'border-slate-200 bg-white text-slate-800'
-                    : 'border-white/12 bg-[#111c33] text-slate-100'
-                }`}
-              >
-                <div className="flex items-center justify-between pb-3 border-b border-current/10">
-                  <span className="text-xs font-extrabold">学习设置</span>
-                  <button
-                    onClick={() => setSettingsOpen(false)}
-                    className="text-slate-400 hover:text-current cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <div className="mt-3 space-y-3 text-xs">
-                  {(
-                    [
-                      ['autoPlay', '自动播放发音'],
-                      ['showLengthHint', '显示单词长度提示'],
-                      ['typingSfxOn', '键盘打字音效'],
-                      ['fireworksOn', '答对烟花效果'],
-                      ['lightMode', '浅色模式'],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <div key={key} className="flex items-center justify-between">
-                      <span className="font-medium">{label}</span>
-                      <button
-                        type="button"
-                        onClick={() => updatePref(key, !prefs[key])}
-                        className={`relative h-5 w-9 rounded-full transition cursor-pointer ${
-                          prefs[key] ? 'bg-blue-500' : isLight ? 'bg-slate-200' : 'bg-slate-700'
-                        }`}
-                      >
-                        <span
-                          className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                            prefs[key] ? 'translate-x-4' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
-                  ))}
-
-                  {/* 错题复习次数 */}
-                  <div className="pt-2 border-t border-current/10">
-                    <div className="font-medium mb-2">错题复习次数</div>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {([3, 2, 1, 0] as const).map((cnt) => (
-                        <button
-                          key={cnt}
-                          onClick={() => updatePref('wrongRetryCount', cnt)}
-                          className={`rounded-lg py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                            prefs.wrongRetryCount === cnt
-                              ? 'bg-blue-600 text-white'
-                              : isLight
-                                ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                : 'bg-white/6 text-slate-300 hover:bg-white/12'
-                          }`}
-                        >
-                          {cnt === 0 ? '关闭' : `${cnt}次`}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* 发音口音（完全同步全局设置里预设的美音/英音声源） */}
-                  <div className="pt-2 border-t border-current/10 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">发音口音（同步全局声源）</span>
-                      {onOpenVoiceSettings && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSettingsOpen(false);
-                            onOpenVoiceSettings();
-                          }}
-                          className="text-[10px] font-bold text-cyan-400 hover:underline cursor-pointer"
-                        >
-                          配置声源 &gt;
-                        </button>
-                      )}
-                    </div>
-                    {(() => {
-                      const usEntry = resolvePreferredVoiceForAccent('us', settings).entry;
-                      const ukEntry = resolvePreferredVoiceForAccent('uk', settings).entry;
-                      const hiddenSet = new Set(settings.hiddenVoices || []);
-                      const currentAccentVoices = getUnifiedUsUkVoiceList().filter(
-                        (v) => v.accent === settings.accent && !hiddenSet.has(v.uid)
-                      );
-                      const activeUid =
-                        settings.accent === 'uk' ? ukEntry?.uid || '' : usEntry?.uid || '';
-
-                      return (
-                        <>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {(
-                              [
-                                ['us', '🇺🇸 美式发音', usEntry?.name || '自动精选'],
-                                ['uk', '🇬🇧 英式发音', ukEntry?.name || '自动精选'],
-                              ] as const
-                            ).map(([acc, label, voiceName]) => (
-                              <button
-                                key={acc}
-                                type="button"
-                                onClick={() => handleSelectAccentAndSpeak(acc)}
-                                className={`rounded-xl px-2 py-1.5 text-left transition cursor-pointer ${
-                                  settings.accent === acc
-                                    ? 'bg-blue-600 text-white shadow-xs'
-                                    : isLight
-                                      ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                                      : 'bg-white/6 text-slate-300 hover:bg-white/12'
-                                }`}
-                              >
-                                <div className="text-[11px] font-bold">{label}</div>
-                                <div
-                                  className={`mt-0.5 truncate text-[9px] ${
-                                    settings.accent === acc ? 'text-blue-100' : 'text-slate-400'
-                                  }`}
-                                >
-                                  {voiceName}
-                                </div>
-                              </button>
-                            ))}
-                          </div>
-
-                          {currentAccentVoices.length > 0 && (
-                            <select
-                              aria-label="选择当前口音具体声源"
-                              value={activeUid}
-                              onChange={(e) => {
-                                const picked = currentAccentVoices.find((v) => v.uid === e.target.value);
-                                if (!picked) return;
-                                void onUpdateSettings({
-                                  ...(picked.engine === 'browser'
-                                    ? { ttsEngine: 'browser', browserVoiceName: picked.voiceId }
-                                    : picked.engine === 'free-cloud'
-                                      ? { ttsEngine: 'free-cloud', cloudVoiceId: picked.voiceId }
-                                      : { ttsEngine: 'cloudflare-aura', cloudVoiceId: picked.voiceId }),
-                                  accent: picked.accent,
-                                  ...(picked.accent === 'us'
-                                    ? { preferredUsVoice: picked.uid }
-                                    : { preferredUkVoice: picked.uid }),
-                                });
-                                if (currentWord) {
-                                  void playSpeechText(currentWord.w, {
-                                    accent: picked.accent,
-                                    speed: settings.ttsSpeed,
-                                    engineOverride: picked.engine,
-                                    voiceOverride: picked.voiceId,
-                                    onStart: () => setIsSpeaking(true),
-                                    onEnd: () => setIsSpeaking(false),
-                                  });
-                                }
-                              }}
-                              className={`w-full rounded-lg border px-2 py-1.5 text-[11px] font-medium outline-none cursor-pointer ${
-                                isLight
-                                  ? 'border-slate-200 bg-slate-50 text-slate-700'
-                                  : 'border-white/12 bg-[#0b1426] text-slate-200'
-                              }`}
-                            >
-                              {currentAccentVoices.map((v) => (
-                                <option key={v.uid} value={v.uid}>
-                                  {v.code} · {v.name} ({v.qualityTag})
-                                </option>
-                              ))}
-                            </select>
-                          )}
-                        </>
-                      );
-                    })()}
-                  </div>
-
-                  {/* 无操作挂机提醒 & 耗时暂停 */}
-                  <div className="pt-2.5 border-t border-current/10 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1 font-medium">
-                        <Clock className="h-3.5 w-3.5 text-amber-400" />
-                        <span>无操作弹窗暂停</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          markActivity();
-                          void onUpdateSettings({ idleReminderEnabled: !idleReminderEnabled });
-                        }}
-                        className={`relative h-5 w-9 rounded-full transition cursor-pointer ${
-                          idleReminderEnabled ? 'bg-blue-500' : isLight ? 'bg-slate-200' : 'bg-slate-700'
-                        }`}
-                      >
-                        <span
-                          className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                            idleReminderEnabled ? 'translate-x-4' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
-                    {idleReminderEnabled && (
-                      <div className="grid grid-cols-5 gap-1">
-                        {[1, 3, 5, 10, 15].map((min) => (
-                          <button
-                            key={min}
-                            type="button"
-                            onClick={() => {
-                              markActivity();
-                              void onUpdateSettings({ idleReminderMinutes: min });
-                            }}
-                            className={`rounded-lg py-1 text-[10px] font-bold transition cursor-pointer ${
-                              idleReminderMinutes === min
-                                ? 'bg-blue-600 text-white'
-                                : isLight
-                                  ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                  : 'bg-white/6 text-slate-300 hover:bg-white/12'
-                            }`}
-                          >
-                            {min}分
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          {/* Settings Gear Button (Opens Centered VisualViewport-Aligned RoomModalShell) */}
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="背词设置"
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer ${
+              settingsOpen
+                ? 'border-blue-500 bg-blue-600 text-white'
+                : isLight
+                  ? 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                  : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+            }`}
+          >
+            <Settings className="h-4 w-4" />
+          </button>
         </div>
       </header>
+      </CollapsibleRoomHeader>
 
       {/* ==================== MAIN LEARNING STAGE ==================== */}
-      <main className="relative flex flex-1 flex-col items-center overflow-y-auto px-4 py-3 sm:py-4">
+      <main
+        onScroll={handleMainScroll}
+        className={`relative flex flex-1 min-h-0 flex-col items-center overflow-y-auto overflow-x-hidden overscroll-contain px-3 sm:px-4 pb-5 md:py-4 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          navCollapsed ? 'pt-[calc(3.5rem+env(safe-area-inset-top))]' : 'pt-4'
+        }`}
+      >
         {loading ? (
-          <div className="flex flex-col items-center gap-3 text-slate-400">
+          <div className="my-auto flex flex-col items-center gap-3 text-slate-400">
             <Loader2 className="h-7 w-7 animate-spin text-blue-500" />
             <span className="text-xs font-medium">正在加载词书与学习进度...</span>
           </div>
         ) : loadError ? (
-          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-center max-w-md">
+          <div className="my-auto rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-center max-w-md">
             <p className="text-sm font-bold text-rose-400">{loadError}</p>
             <button
               onClick={() => void handleExit()}
@@ -1577,7 +1442,7 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
         ) : !currentWord ? (
           /* ==================== SESSION COMPLETE CELEBRATION ==================== */
           <div
-            className={`w-full max-w-md rounded-3xl border p-7 text-center shadow-2xl ${
+            className={`my-auto w-full max-w-md rounded-3xl border p-7 text-center shadow-2xl ${
               isLight ? 'border-slate-200 bg-white' : 'border-white/10 bg-[#0f1b33]/90'
             }`}
           >
@@ -1593,15 +1458,21 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
 
             <div className="mt-6 grid grid-cols-3 gap-3">
               <div className={`rounded-2xl p-3 ${isLight ? 'bg-slate-50' : 'bg-white/5'}`}>
-                <div className="text-xl font-extrabold text-cyan-400">{wordsStudiedCount}</div>
+                <div className={`text-xl font-extrabold ${isLight ? 'text-blue-600' : 'text-cyan-400'}`}>
+                  {wordsStudiedCount}
+                </div>
                 <div className="mt-0.5 text-[11px] text-slate-400">本次练习</div>
               </div>
               <div className={`rounded-2xl p-3 ${isLight ? 'bg-slate-50' : 'bg-white/5'}`}>
-                <div className="text-xl font-extrabold text-emerald-400">{accuracy}%</div>
+                <div className={`text-xl font-extrabold ${isLight ? 'text-emerald-600' : 'text-emerald-400'}`}>
+                  {accuracy}%
+                </div>
                 <div className="mt-0.5 text-[11px] text-slate-400">正确率</div>
               </div>
               <div className={`rounded-2xl p-3 ${isLight ? 'bg-slate-50' : 'bg-white/5'}`}>
-                <div className="text-xl font-extrabold text-amber-400">x{maxCombo}</div>
+                <div className={`text-xl font-extrabold ${isLight ? 'text-amber-600' : 'text-amber-400'}`}>
+                  x{maxCombo}
+                </div>
                 <div className="mt-0.5 text-[11px] text-slate-400">最高连击</div>
               </div>
             </div>
@@ -1641,12 +1512,12 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
           /* ==================== ACTIVE WORD CARD + TYPING STAGE ==================== */
           <div className="my-auto flex w-full max-w-3xl flex-col items-center">
             {/* ==================== TYPING DISPLAY AREA (TOP) ==================== */}
-            <div className="mb-3 w-full text-center">
+            <div className="mb-2 sm:mb-3 w-full text-center">
               {prefs.mode === 'follow' ? (
                 /* Mode 1: 指法跟打 */
                 <div
-                  onClick={() => mobileInputRef.current?.focus()}
-                  className={`inline-flex flex-wrap items-center justify-center gap-x-0.5 font-mono text-4xl sm:text-5xl font-extrabold tracking-wide py-1.5 px-4 cursor-text transition ${
+                  onClick={() => mobileInputRef.current?.focus({ preventScroll: true })}
+                  className={`inline-flex max-w-full flex-wrap items-center justify-center gap-x-0.5 font-mono text-3xl sm:text-5xl font-extrabold tracking-wide py-1 sm:py-1.5 px-2 sm:px-4 cursor-text transition ${
                     shakeWrong ? 'animate-pulse' : ''
                   }`}
                 >
@@ -1696,18 +1567,31 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
                 <div>
                   {renderDictationSlots()}
                   {dictWrongReveal && (
-                    <div className="mt-2 inline-block rounded-full bg-rose-500/15 border border-rose-500/30 px-4 py-1 text-xs font-bold text-rose-400">
-                      正确拼写：<span className="font-mono text-sm tracking-wide text-white ml-1">{currentWord.w}</span>
+                    <div
+                      className={`mt-2 inline-block max-w-full rounded-full border px-4 py-1 text-xs font-bold ${
+                        isLight
+                          ? 'bg-rose-50 border-rose-200 text-rose-700'
+                          : 'bg-rose-500/15 border-rose-500/30 text-rose-400'
+                      }`}
+                    >
+                      正确拼写：
+                      <span
+                        className={`font-mono text-sm tracking-wide ml-1 ${
+                          isLight ? 'text-rose-900' : 'text-white'
+                        }`}
+                      >
+                        {currentWord.w}
+                      </span>
                       <span className="ml-2 font-normal opacity-80">（请再正确拼写一遍）</span>
                     </div>
                   )}
-                  <div className="mt-3 flex items-center justify-center gap-3">
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
                     <button
                       type="button"
                       onClick={handleDictSubmit}
                       className="rounded-full bg-blue-600 px-5 py-1.5 text-xs font-bold text-white shadow-md hover:bg-blue-500 transition cursor-pointer"
                     >
-                      确认提交 (Enter)
+                      {isMobile ? '确认提交' : '确认提交 (Enter)'}
                     </button>
                     <button
                       type="button"
@@ -1718,18 +1602,22 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
                           : 'border-white/12 bg-white/6 text-slate-300 hover:bg-white/12'
                       }`}
                     >
-                      {peekAnswer ? '隐藏答案' : '偷看答案 (⌘+A)'}
+                      {peekAnswer
+                        ? '隐藏答案'
+                        : isMobile
+                          ? '偷看答案'
+                          : formatPlatformShortcut('偷看答案 (⌘+A)')}
                     </button>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Collapsible Visual Word Showcase Card (Content-sized width so long IPAs never truncate or collide) */}
-            {!prefs.cardCollapsed ? (
+            {/* Collapsible Visual Word Showcase Card (Always collapsed on mobile & expand button hidden!) */}
+            {!isMobile && !prefs.cardCollapsed ? (
               <div
                 onClick={() => playWordAudio()}
-                className={`relative inline-flex w-fit min-w-[300px] max-w-full flex-col justify-between gap-2.5 overflow-hidden rounded-2xl bg-gradient-to-br ${cardGradient} px-4 py-3 shadow-2xl border border-white/12 cursor-pointer group`}
+                className={`relative inline-flex w-full sm:w-fit sm:min-w-[300px] max-w-full flex-col justify-between gap-2.5 overflow-hidden rounded-2xl bg-gradient-to-br ${cardGradient} px-4 py-3 shadow-2xl border border-white/12 cursor-pointer group`}
               >
                 {/* Decorative soft glow */}
                 <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-cyan-400/15 blur-2xl" />
@@ -1818,8 +1706,10 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
                           />
                         ))}
                       </div>
-                      <span className="text-[11px] font-medium text-white/60 whitespace-nowrap">
-                        {isSpeaking ? '正在朗读...' : '点击下方美音/英音切换并朗读，或按 ⌘+P'}
+                      <span className="text-[11px] font-medium text-white/65 text-center">
+                        {isSpeaking
+                          ? '正在朗读...'
+                          : formatPlatformShortcut('点击下方美音/英音切换并朗读，或按 ⌘+P')}
                       </span>
                     </div>
                   )}
@@ -1926,7 +1816,7 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
                 )}
                 <button
                   onClick={() => updatePref('cardCollapsed', false)}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs text-slate-400 hover:text-current cursor-pointer ${
+                  className={`hidden md:inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs text-slate-400 hover:text-current cursor-pointer ${
                     isLight ? 'border-slate-200 bg-white' : 'border-white/10 bg-white/5'
                   }`}
                 >
@@ -2191,6 +2081,7 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
 
             <button
               type="button"
+              aria-label="关闭单词详情"
               onClick={() => setDetailOpen(false)}
               className="flex h-8 w-8 items-center justify-center rounded-full bg-current/5 text-slate-400 hover:text-current cursor-pointer"
             >
@@ -2360,7 +2251,9 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
           onClick={() => playWordAudio()}
           className="inline-flex items-center gap-1.5 hover:text-current transition cursor-pointer"
         >
-          <kbd className="rounded bg-current/10 px-1.5 py-0.5 font-mono text-[10px] font-bold">⌘+P</kbd>
+          <kbd className="hidden md:inline-block rounded bg-current/10 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+            {formatPlatformShortcut('⌘+P')}
+          </kbd>
           <span>播放发音</span>
         </button>
         <span className="opacity-30">|</span>
@@ -2369,7 +2262,9 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
           onClick={() => setPeekAnswer((v) => !v)}
           className="inline-flex items-center gap-1.5 hover:text-current transition cursor-pointer"
         >
-          <kbd className="rounded bg-current/10 px-1.5 py-0.5 font-mono text-[10px] font-bold">⌘+A</kbd>
+          <kbd className="hidden md:inline-block rounded bg-current/10 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+            {formatPlatformShortcut('⌘+A')}
+          </kbd>
           <span>查看答案</span>
         </button>
         <span className="opacity-30">|</span>
@@ -2378,23 +2273,254 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
           onClick={() => setDetailOpen((v) => !v)}
           className="inline-flex items-center gap-1.5 hover:text-current transition cursor-pointer"
         >
-          <kbd className="rounded bg-current/10 px-1.5 py-0.5 font-mono text-[10px] font-bold">⌘+D</kbd>
+          <kbd className="hidden md:inline-block rounded bg-current/10 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+            {formatPlatformShortcut('⌘+D')}
+          </kbd>
           <span>单词详情</span>
         </button>
         {prefs.mode === 'follow' && (
           <>
-            <span className="hidden sm:inline opacity-30">|</span>
+            <span className="hidden md:inline opacity-30">|</span>
             <button
               type="button"
               onClick={() => updatePref('showKeyboardGuide', !prefs.showKeyboardGuide)}
-              className="hidden sm:inline-flex items-center gap-1.5 hover:text-current transition cursor-pointer"
+              className="hidden md:inline-flex items-center gap-1.5 hover:text-current transition cursor-pointer"
             >
-              <kbd className="rounded bg-current/10 px-1.5 py-0.5 font-mono text-[10px] font-bold">⌘+K</kbd>
+              <kbd className="rounded bg-current/10 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                {formatPlatformShortcut('⌘+K')}
+              </kbd>
               <span>指法键盘</span>
             </button>
           </>
         )}
       </footer>
+
+      {/* ==================== 背词设置 MODAL (Portal + VisualViewport Aligned) ==================== */}
+      <RoomModalShell
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        title="背单词学习设置"
+        icon={<Settings className="h-4 w-4 text-blue-500" />}
+        roomBadge="VocabLearnRoom（背单词房）"
+        isLight={isLight}
+        closeOnBackdrop
+        closeAriaLabel="关闭学习设置"
+      >
+        <div className="space-y-3 text-xs">
+          {(
+            [
+              ['autoPlay', '自动播放发音'],
+              ['showLengthHint', '显示单词长度提示'],
+              ['typingSfxOn', '键盘打字音效'],
+              ['fireworksOn', '答对烟花效果'],
+            ] as const
+          ).map(([key, label]) => (
+            <div
+              key={key}
+              className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 ${
+                isLight ? 'border-slate-100 bg-slate-50/80' : 'border-white/8 bg-white/[0.04]'
+              }`}
+            >
+              <span className="font-semibold text-sm">{label}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={prefs[key]}
+                aria-label={label}
+                onClick={() => updatePref(key, !prefs[key])}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition cursor-pointer ${
+                  prefs[key] ? 'bg-blue-600' : isLight ? 'bg-slate-300' : 'bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                    prefs[key] ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+          ))}
+          <div
+            className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 ${
+              isLight ? 'border-slate-100 bg-slate-50/80' : 'border-white/8 bg-white/[0.04]'
+            }`}
+          >
+            <span className="font-semibold text-sm">浅色模式（全局同步）</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isLight}
+              aria-label="浅色模式"
+              onClick={() => void onUpdateSettings({ theme: isLight ? 'dark' : 'light' })}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition cursor-pointer ${
+                isLight ? 'bg-blue-600' : 'bg-slate-700'
+              }`}
+            >
+              <span
+                className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                  isLight ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* 错题复习次数 */}
+          <div
+            className={`rounded-xl border px-3.5 py-2.5 ${
+              isLight ? 'border-slate-100 bg-slate-50/80' : 'border-white/8 bg-white/[0.04]'
+            }`}
+          >
+            <div className="text-sm font-semibold mb-2">错题复习次数</div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {([3, 2, 1, 0] as const).map((cnt) => (
+                <button
+                  key={cnt}
+                  type="button"
+                  onClick={() => updatePref('wrongRetryCount', cnt)}
+                  className={`rounded-lg py-1.5 text-xs font-bold transition cursor-pointer ${
+                    prefs.wrongRetryCount === cnt
+                      ? 'bg-blue-600 text-white'
+                      : isLight
+                        ? 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                        : 'bg-white/6 text-slate-300 hover:bg-white/12'
+                  }`}
+                >
+                  {cnt === 0 ? '关闭' : `${cnt}次`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 发音口音（完全同步全局设置里预设的美音/英音声源） */}
+          <div
+            className={`rounded-xl border px-3.5 py-2.5 space-y-2 ${
+              isLight ? 'border-slate-100 bg-slate-50/80' : 'border-white/8 bg-white/[0.04]'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold">发音口音（同步全局声源）</span>
+              {onOpenVoiceSettings && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    onOpenVoiceSettings();
+                  }}
+                  className="text-xs font-bold text-cyan-500 hover:underline cursor-pointer"
+                >
+                  配置声源 &gt;
+                </button>
+              )}
+            </div>
+            {(() => {
+              const usEntry = resolvePreferredVoiceForAccent('us', settings).entry;
+              const ukEntry = resolvePreferredVoiceForAccent('uk', settings).entry;
+              const hiddenSet = new Set(settings.hiddenVoices || []);
+              const currentAccentVoices = getUnifiedUsUkVoiceList().filter(
+                (v) => v.accent === settings.accent && !hiddenSet.has(v.uid)
+              );
+              const activeUid =
+                settings.accent === 'uk' ? ukEntry?.uid || '' : usEntry?.uid || '';
+
+              return (
+                <>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        ['us', '🇺🇸 美式发音', usEntry?.name || '自动精选'],
+                        ['uk', '🇬🇧 英式发音', ukEntry?.name || '自动精选'],
+                      ] as const
+                    ).map(([acc, label, voiceName]) => (
+                      <button
+                        key={acc}
+                        type="button"
+                        onClick={() => handleSelectAccentAndSpeak(acc)}
+                        className={`rounded-xl px-2.5 py-2 text-left transition cursor-pointer ${
+                          settings.accent === acc
+                            ? 'bg-blue-600 text-white shadow-xs'
+                            : isLight
+                              ? 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                              : 'bg-white/6 text-slate-300 hover:bg-white/12'
+                        }`}
+                      >
+                        <div className="text-xs font-bold">{label}</div>
+                        <div
+                          className={`mt-0.5 truncate text-[10px] ${
+                            settings.accent === acc ? 'text-blue-100' : 'text-slate-400'
+                          }`}
+                        >
+                          {voiceName}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+
+                  {currentAccentVoices.length > 0 && (
+                    <select
+                      aria-label="选择当前口音具体声源"
+                      value={activeUid}
+                      onChange={(e) => {
+                        const picked = currentAccentVoices.find((v) => v.uid === e.target.value);
+                        if (!picked) return;
+                        void onUpdateSettings({
+                          ...(picked.engine === 'browser'
+                            ? { ttsEngine: 'browser', browserVoiceName: picked.voiceId }
+                            : picked.engine === 'local-clone'
+                              ? { ttsEngine: 'local-clone', cloudVoiceId: picked.voiceId }
+                              : picked.engine === 'free-cloud'
+                                ? { ttsEngine: 'free-cloud', cloudVoiceId: picked.voiceId }
+                                : { ttsEngine: 'cloudflare-aura', cloudVoiceId: picked.voiceId }),
+                          accent: picked.accent,
+                          primaryVoice: picked.uid,
+                          ...(picked.accent === 'us'
+                            ? { preferredUsVoice: picked.uid }
+                            : { preferredUkVoice: picked.uid }),
+                        });
+                        if (currentWord) {
+                          void playSpeechText(currentWord.w, {
+                            accent: picked.accent,
+                            speed: settings.ttsSpeed,
+                            engineOverride: picked.engine,
+                            voiceOverride: picked.voiceId,
+                            onStart: () => setIsSpeaking(true),
+                            onEnd: () => setIsSpeaking(false),
+                          });
+                        }
+                      }}
+                      className={`w-full rounded-lg border px-2.5 py-2 text-xs font-medium outline-none cursor-pointer ${
+                        isLight
+                          ? 'border-slate-200 bg-white text-slate-700'
+                          : 'border-white/12 bg-[#0b1426] text-slate-200'
+                      }`}
+                    >
+                      {currentAccentVoices.map((v) => (
+                        <option key={v.uid} value={v.uid}>
+                          {v.code} · {v.name} ({v.qualityTag})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+
+          {/* 无操作挂机提醒 & 耗时暂停 (Shared Control) */}
+          <IdlePauseSettingControl
+            enabled={idleReminderEnabled}
+            minutes={idleReminderMinutes}
+            isLight={isLight}
+            onToggle={(nextEnabled) => {
+              markActivity();
+              void onUpdateSettings({ idleReminderEnabled: nextEnabled });
+            }}
+            onChangeMinutes={(min) => {
+              markActivity();
+              void onUpdateSettings({ idleReminderMinutes: min });
+            }}
+          />
+        </div>
+      </RoomModalShell>
 
       {/* ==================== 选择练习模式 MODAL (1:1 2-Card Modal) ==================== */}
       {modeModalOpen && (
@@ -2410,6 +2536,8 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
                 <p className="mt-0.5 text-xs text-slate-400">随时切换跟打熟悉拼写或听写检验掌握度</p>
               </div>
               <button
+                type="button"
+                aria-label="关闭练习模式弹窗"
                 onClick={() => setModeModalOpen(false)}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-current/8 text-slate-400 hover:text-current cursor-pointer"
               >
@@ -2505,7 +2633,7 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
               <div>
                 <h3 className="flex items-center gap-2 text-lg font-extrabold">
                   <Ban className="h-4 w-4 text-amber-400" />
-                  <span>Ignore Word（已忽略单词）</span>
+                  <span>忽略词管理（已忽略单词）</span>
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-400">
                   已忽略 {ignoredWords.length} 词，不会再出现在本计划的学习队列中，随时可恢复
@@ -2513,6 +2641,7 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="关闭忽略词管理弹窗"
                 onClick={() => setIgnoredModalOpen(false)}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-current/8 text-slate-400 hover:text-current cursor-pointer"
               >
@@ -2589,6 +2718,7 @@ export const VocabLearnRoom: React.FC<VocabLearnRoomProps> = ({
         data={lookupPopover}
         accent={settings.accent}
         speed={settings.ttsSpeed}
+        isLight={isLight}
         onClose={() => setLookupPopover(null)}
       />
 

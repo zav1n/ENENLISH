@@ -1,8 +1,14 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "juyou-english",
+  "name": "enenlish",
   "main": "worker/index.ts",
   "compatibility_date": "2025-05-01",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
   "assets": {
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
@@ -10,11 +16,17 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "juyou-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_name": "enenlish-db",
+      "database_id": "79025394-b3e2-4556-b509-7da01172843a",
       "migrations_dir": "migrations"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "TTS_BUCKET",
+      "bucket_name": "enenlish-tts"
+    }
   ]
-  // 部署到 Cloudflare 且想开启免费的 Cloudflare Workers AI（每天 10,000 Neurons 免外部 Key）时，取消下方注释：
+  // 默认不启用 Cloudflare Workers AI 兜底；如需开启再取消下方注释：
   // ,"ai": { "binding": "AI" }
 }

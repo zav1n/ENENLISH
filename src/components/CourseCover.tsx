@@ -58,6 +58,48 @@ const COVER_THEMES: Record<
     badge: '图文攻略精读',
     icon: '📖',
   },
+  'article-emerald': {
+    gradient: 'from-emerald-600 via-teal-600 to-cyan-700',
+    accent: 'bg-amber-300',
+    badge: '初级精听精读',
+    icon: '🎧',
+  },
+  'article-teal': {
+    gradient: 'from-cyan-700 via-sky-700 to-indigo-800',
+    accent: 'bg-emerald-300',
+    badge: '中级精听文选',
+    icon: '🎙️',
+  },
+  'article-violet': {
+    gradient: 'from-indigo-700 via-violet-800 to-slate-900',
+    accent: 'bg-cyan-300',
+    badge: '高级学术精听',
+    icon: '📚',
+  },
+  'chat-emerald': {
+    gradient: 'from-emerald-500 via-teal-600 to-cyan-700',
+    accent: 'bg-lime-300',
+    badge: '口语情景畅聊',
+    icon: '💬',
+  },
+  'chat-sky': {
+    gradient: 'from-sky-600 via-blue-600 to-indigo-700',
+    accent: 'bg-amber-300',
+    badge: '职场社交对练',
+    icon: '🗣️',
+  },
+  'chat-violet': {
+    gradient: 'from-violet-600 via-purple-700 to-indigo-900',
+    accent: 'bg-emerald-300',
+    badge: '热点思辨口语',
+    icon: '🌐',
+  },
+  'spoken-phrases': {
+    gradient: 'from-orange-500 via-amber-600 to-rose-600',
+    accent: 'bg-yellow-300',
+    badge: '地道短语500组',
+    icon: '🔥',
+  },
 };
 
 export const CourseCover: React.FC<{

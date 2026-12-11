@@ -31,14 +31,501 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
+  overscroll-behavior-y: none;
   font-family: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
+html.room-viewport-locked,
+body.room-viewport-locked {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  height: 100% !important;
+  width: 100% !important;
+  touch-action: manipulation;
+}
+
 body {
   background-color: var(--main-bg);
   color: #1e293b;
+}
+
+html[data-theme="dark"] {
+  --main-bg: #081020;
+  --surface: #0d172c;
+  --surface-soft: #111e38;
+  color-scheme: dark;
+}
+
+html[data-theme="dark"] body {
+  background-color: #081020;
+  color: #f1f5f9;
+}
+
+/* ==================== Unified Room-Synced Dark Theme (Main Shell + Detail Pages + Modals) ==================== */
+/* Exact palette synced 1:1 with Study Rooms: Canvas #081020 -> Sidebar/Header #0b1529 -> Card #0d172c -> Nested #111e38 */
+.app-shell-dark {
+  color: #f1f5f9;
+  color-scheme: dark;
+}
+
+/* Layer 0: Canvas background */
+.app-shell-dark.bg-\[\#f1f4fd\],
+.app-shell-dark .bg-\[\#f1f4fd\] {
+  background-color: #081020;
+}
+
+/* Sticky Course Detail Top Back Bar (Light & Dark Synced) */
+.sticky-detail-bar {
+  background-color: rgba(241, 244, 253, 0.9);
+  border-color: rgba(226, 232, 240, 0.8);
+}
+.app-shell-dark .sticky-detail-bar {
+  background-color: rgba(8, 16, 32, 0.9);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Layer 1: Sidebar & mobile top bar (higher specificity than .bg-white) */
+.app-shell-dark .app-sidebar.bg-white,
+.app-shell-dark > header.bg-white {
+  background-color: #0b1529;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Layer 2: Primary Cards & Modal Surfaces (preserves translucent bg-white/20 inside covers!) */
+.app-shell-dark .bg-white {
+  background-color: #0d172c;
+}
+.app-shell-dark .bg-white\/95 {
+  background-color: rgba(13, 23, 44, 0.95);
+}
+.app-shell-dark .bg-white\/90 {
+  background-color: rgba(17, 30, 56, 0.92);
+}
+.app-shell-dark .bg-white\/80 {
+  background-color: rgba(17, 30, 56, 0.82);
+}
+
+/* Layer 3: Nested Soft Cards, List Rows & Stat Tiles */
+.app-shell-dark .bg-\[\#f8fafe\],
+.app-shell-dark .bg-\[\#fafcff\],
+.app-shell-dark .bg-\[\#f5f7fc\],
+.app-shell-dark .bg-\[\#f6f9ff\],
+.app-shell-dark .bg-slate-50,
+.app-shell-dark .bg-slate-50\/90,
+.app-shell-dark .bg-slate-50\/80,
+.app-shell-dark .bg-slate-50\/70,
+.app-shell-dark .bg-slate-50\/60,
+.app-shell-dark .bg-slate-50\/50 {
+  background-color: #111e38;
+}
+
+/* Layer 4: Subtle Chips, Inactive Controls, Progress Bar Tracks */
+.app-shell-dark .bg-slate-100,
+.app-shell-dark .bg-slate-100\/90,
+.app-shell-dark .bg-slate-100\/80,
+.app-shell-dark .bg-slate-100\/70 {
+  background-color: #162442;
+}
+.app-shell-dark .bg-slate-200,
+.app-shell-dark .bg-slate-200\/80,
+.app-shell-dark .bg-slate-200\/70 {
+  background-color: #1e2f52;
+}
+.app-shell-dark .bg-slate-300 {
+  background-color: #334155;
+}
+
+/* Active Sidebar Item & Soft Blue Header Bars */
+.app-shell-dark .bg-\[\#dbeafe\],
+.app-shell-dark .bg-\[\#eef4ff\],
+.app-shell-dark .bg-\[\#eaf2ff\] {
+  background-color: rgba(37, 99, 235, 0.22);
+}
+
+/* Dark CTA Button on Light UI (e.g. VocabStudyPage primary CTA) -> elevated vibrant blue */
+.app-shell-dark .bg-\[\#0f172a\] {
+  background-color: #2563eb;
+}
+.app-shell-dark .bg-\[\#0f172a\]:hover {
+  background-color: #1d4ed8;
+}
+
+/* Soft Light Gradients (MistakeBookPage speaking summary & archive cards, VocabStudyPage streak pill) */
+.app-shell-dark .from-emerald-50\/40 {
+  background-image: linear-gradient(180deg, rgba(16, 185, 129, 0.12) 0%, #0d172c 100%);
+}
+.app-shell-dark .from-emerald-50\/90 {
+  background-image: linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(13, 148, 136, 0.10) 50%, #111e38 100%);
+}
+.app-shell-dark .from-indigo-50 {
+  background-image: linear-gradient(90deg, rgba(99, 102, 241, 0.20) 0%, rgba(59, 130, 246, 0.18) 100%);
+}
+
+/* Neutral Borders & Dividers (including opacity variants /90 /80 /70 /60) */
+.app-shell-dark .border-slate-100,
+.app-shell-dark .border-slate-100\/90,
+.app-shell-dark .border-slate-100\/80,
+.app-shell-dark .border-slate-100\/70,
+.app-shell-dark .border-slate-200\/90,
+.app-shell-dark .border-slate-200\/80,
+.app-shell-dark .border-slate-200\/70,
+.app-shell-dark .border-slate-200\/60,
+.app-shell-dark .border-slate-200\/50 {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.app-shell-dark .border-slate-200,
+.app-shell-dark .border-slate-300,
+.app-shell-dark .border-slate-300\/80 {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.app-shell-dark .divide-slate-100 > :not(:last-child),
+.app-shell-dark .divide-slate-200 > :not(:last-child) {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Shadows softened for dark elevation */
+.app-shell-dark .shadow-xs,
+.app-shell-dark .shadow-sm {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.28);
+}
+
+/* Neutral Typography Hierarchy (never overrides text-white on solid buttons or covers) */
+.app-shell-dark .text-slate-900 {
+  color: #f1f5f9;
+}
+.app-shell-dark .text-slate-800 {
+  color: #e2e8f0;
+}
+.app-shell-dark .text-slate-700 {
+  color: #cbd5e1;
+}
+.app-shell-dark .text-slate-600 {
+  color: #94a3b8;
+}
+.app-shell-dark .text-slate-500 {
+  color: #8a9bb5;
+}
+.app-shell-dark .text-slate-400 {
+  color: #7b8fa8;
+}
+
+/* Semantic Pastel Tints -> Luminous Translucent Dark Glass */
+.app-shell-dark .bg-blue-50,
+.app-shell-dark .bg-blue-50\/70,
+.app-shell-dark .bg-blue-50\/60,
+.app-shell-dark .bg-blue-50\/50,
+.app-shell-dark .bg-blue-50\/40,
+.app-shell-dark .bg-blue-50\/30,
+.app-shell-dark .bg-blue-50\/20 {
+  background-color: rgba(59, 130, 246, 0.14);
+}
+.app-shell-dark .bg-blue-100,
+.app-shell-dark .bg-blue-100\/90 {
+  background-color: rgba(59, 130, 246, 0.22);
+}
+.app-shell-dark .border-blue-100,
+.app-shell-dark .border-blue-200,
+.app-shell-dark .border-blue-200\/80 {
+  border-color: rgba(59, 130, 246, 0.30);
+}
+.app-shell-dark .border-blue-300 {
+  border-color: rgba(96, 165, 250, 0.45);
+}
+.app-shell-dark .text-blue-600,
+.app-shell-dark .text-blue-700,
+.app-shell-dark .text-blue-800,
+.app-shell-dark .text-\[\#1d4ed8\],
+.app-shell-dark .text-\[\#2563eb\],
+.app-shell-dark .text-\[\#2C5AF4\] {
+  color: #60a5fa;
+}
+
+.app-shell-dark .bg-sky-50,
+.app-shell-dark .bg-sky-100 {
+  background-color: rgba(14, 165, 233, 0.16);
+}
+.app-shell-dark .border-sky-100,
+.app-shell-dark .border-sky-200 {
+  border-color: rgba(14, 165, 233, 0.30);
+}
+.app-shell-dark .text-sky-600,
+.app-shell-dark .text-sky-700 {
+  color: #38bdf8;
+}
+
+.app-shell-dark .bg-cyan-50,
+.app-shell-dark .bg-cyan-100 {
+  background-color: rgba(6, 182, 212, 0.16);
+}
+.app-shell-dark .border-cyan-100,
+.app-shell-dark .border-cyan-200 {
+  border-color: rgba(6, 182, 212, 0.32);
+}
+.app-shell-dark .text-cyan-600,
+.app-shell-dark .text-cyan-700 {
+  color: #22d3ee;
+}
+
+.app-shell-dark .bg-teal-50,
+.app-shell-dark .bg-teal-100 {
+  background-color: rgba(20, 184, 166, 0.16);
+}
+.app-shell-dark .border-teal-100,
+.app-shell-dark .border-teal-200 {
+  border-color: rgba(20, 184, 166, 0.32);
+}
+.app-shell-dark .text-teal-600,
+.app-shell-dark .text-teal-700 {
+  color: #2dd4bf;
+}
+
+.app-shell-dark .bg-emerald-50,
+.app-shell-dark .bg-emerald-50\/75,
+.app-shell-dark .bg-emerald-50\/70,
+.app-shell-dark .bg-emerald-50\/60,
+.app-shell-dark .bg-emerald-50\/50,
+.app-shell-dark .bg-emerald-50\/40 {
+  background-color: rgba(16, 185, 129, 0.13);
+}
+.app-shell-dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.22);
+}
+.app-shell-dark .border-emerald-100,
+.app-shell-dark .border-emerald-200,
+.app-shell-dark .border-emerald-200\/90,
+.app-shell-dark .border-emerald-200\/80,
+.app-shell-dark .border-emerald-200\/70,
+.app-shell-dark .border-emerald-200\/60 {
+  border-color: rgba(16, 185, 129, 0.30);
+}
+.app-shell-dark .border-emerald-300 {
+  border-color: rgba(52, 211, 153, 0.52);
+}
+.app-shell-dark .text-emerald-600,
+.app-shell-dark .text-emerald-700,
+.app-shell-dark .text-emerald-800 {
+  color: #34d399;
+}
+
+.app-shell-dark .bg-amber-50,
+.app-shell-dark .bg-amber-50\/70,
+.app-shell-dark .bg-amber-50\/50 {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+.app-shell-dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.22);
+}
+.app-shell-dark .border-amber-100,
+.app-shell-dark .border-amber-200,
+.app-shell-dark .border-amber-200\/80 {
+  border-color: rgba(245, 158, 11, 0.32);
+}
+.app-shell-dark .text-amber-600,
+.app-shell-dark .text-amber-700,
+.app-shell-dark .text-amber-800 {
+  color: #fbbf24;
+}
+
+.app-shell-dark .bg-orange-50,
+.app-shell-dark .bg-orange-100 {
+  background-color: rgba(249, 115, 22, 0.16);
+}
+.app-shell-dark .border-orange-200 {
+  border-color: rgba(249, 115, 22, 0.32);
+}
+.app-shell-dark .text-orange-600,
+.app-shell-dark .text-orange-700 {
+  color: #fb923c;
+}
+
+.app-shell-dark .bg-rose-50,
+.app-shell-dark .bg-rose-50\/70,
+.app-shell-dark .bg-rose-50\/50 {
+  background-color: rgba(244, 63, 94, 0.15);
+}
+.app-shell-dark .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.22);
+}
+.app-shell-dark .border-rose-100,
+.app-shell-dark .border-rose-200,
+.app-shell-dark .border-rose-300 {
+  border-color: rgba(244, 63, 94, 0.36);
+}
+.app-shell-dark .text-rose-500,
+.app-shell-dark .text-rose-600,
+.app-shell-dark .text-rose-700 {
+  color: #fb7185;
+}
+
+.app-shell-dark .bg-pink-50,
+.app-shell-dark .bg-pink-100 {
+  background-color: rgba(236, 72, 153, 0.16);
+}
+.app-shell-dark .border-pink-200 {
+  border-color: rgba(236, 72, 153, 0.32);
+}
+.app-shell-dark .text-pink-600,
+.app-shell-dark .text-pink-700 {
+  color: #f472b6;
+}
+
+.app-shell-dark .bg-violet-50,
+.app-shell-dark .bg-violet-100,
+.app-shell-dark .bg-purple-50,
+.app-shell-dark .bg-purple-100 {
+  background-color: rgba(139, 92, 246, 0.16);
+}
+.app-shell-dark .border-violet-100,
+.app-shell-dark .border-violet-200,
+.app-shell-dark .border-purple-200 {
+  border-color: rgba(139, 92, 246, 0.32);
+}
+.app-shell-dark .text-violet-600,
+.app-shell-dark .text-violet-700,
+.app-shell-dark .text-purple-600,
+.app-shell-dark .text-purple-700 {
+  color: #a78bfa;
+}
+
+.app-shell-dark .bg-indigo-50,
+.app-shell-dark .bg-indigo-100 {
+  background-color: rgba(99, 102, 241, 0.16);
+}
+.app-shell-dark .border-indigo-100,
+.app-shell-dark .border-indigo-200 {
+  border-color: rgba(99, 102, 241, 0.32);
+}
+.app-shell-dark .text-indigo-600,
+.app-shell-dark .text-indigo-700 {
+  color: #818cf8;
+}
+
+.app-shell-dark .bg-fuchsia-50,
+.app-shell-dark .bg-fuchsia-100 {
+  background-color: rgba(217, 70, 239, 0.16);
+}
+.app-shell-dark .border-fuchsia-100,
+.app-shell-dark .border-fuchsia-200,
+.app-shell-dark .border-fuchsia-200\/90 {
+  border-color: rgba(217, 70, 239, 0.32);
+}
+.app-shell-dark .text-fuchsia-600,
+.app-shell-dark .text-fuchsia-700 {
+  color: #e879f9;
+}
+
+/* Hover states — prevent any glaring white hover flash */
+.app-shell-dark .hover\:bg-slate-50:hover,
+.app-shell-dark .hover\:bg-slate-50\/70:hover,
+.app-shell-dark .hover\:bg-slate-100:hover,
+.app-shell-dark .hover\:bg-slate-100\/80:hover,
+.app-shell-dark .hover\:bg-white:hover,
+.app-shell-dark .hover\:bg-white\/80:hover {
+  background-color: #162646;
+}
+.app-shell-dark .hover\:bg-slate-200:hover,
+.app-shell-dark .hover\:bg-slate-200\/80:hover,
+.app-shell-dark .hover\:bg-slate-200\/70:hover {
+  background-color: #1f3359;
+}
+.app-shell-dark .hover\:bg-blue-50:hover,
+.app-shell-dark .hover\:bg-blue-50\/30:hover,
+.app-shell-dark .hover\:bg-blue-50\/20:hover,
+.app-shell-dark .hover\:bg-blue-100:hover {
+  background-color: rgba(59, 130, 246, 0.22);
+}
+.app-shell-dark .hover\:bg-emerald-50:hover,
+.app-shell-dark .hover\:bg-emerald-100:hover {
+  background-color: rgba(16, 185, 129, 0.22);
+}
+.app-shell-dark .hover\:bg-amber-50:hover,
+.app-shell-dark .hover\:bg-amber-100:hover {
+  background-color: rgba(245, 158, 11, 0.24);
+}
+.app-shell-dark .hover\:bg-orange-100:hover {
+  background-color: rgba(249, 115, 22, 0.26);
+}
+.app-shell-dark .hover\:bg-violet-100:hover {
+  background-color: rgba(139, 92, 246, 0.26);
+}
+.app-shell-dark .hover\:bg-cyan-100:hover {
+  background-color: rgba(6, 182, 212, 0.26);
+}
+.app-shell-dark .hover\:bg-pink-100:hover {
+  background-color: rgba(236, 72, 153, 0.26);
+}
+.app-shell-dark .hover\:bg-rose-50:hover,
+.app-shell-dark .hover\:bg-rose-100:hover {
+  background-color: rgba(244, 63, 94, 0.24);
+}
+.app-shell-dark .hover\:bg-indigo-50:hover,
+.app-shell-dark .hover\:bg-indigo-100:hover {
+  background-color: rgba(99, 102, 241, 0.24);
+}
+.app-shell-dark .hover\:text-slate-900:hover,
+.app-shell-dark .hover\:text-slate-800:hover,
+.app-shell-dark .hover\:text-slate-700:hover {
+  color: #f8fafc;
+}
+.app-shell-dark .hover\:border-blue-200:hover,
+.app-shell-dark .hover\:border-blue-300:hover {
+  border-color: rgba(96, 165, 250, 0.48);
+}
+.app-shell-dark .hover\:border-emerald-400:hover {
+  border-color: rgba(52, 211, 153, 0.72);
+}
+
+/* Native Inputs, Selects & Textareas */
+.app-shell-dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.app-shell-dark textarea,
+.app-shell-dark select {
+  background-color: #091325;
+  color: #f1f5f9;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.app-shell-dark input::placeholder,
+.app-shell-dark textarea::placeholder {
+  color: #64748b;
+}
+.app-shell-dark select option {
+  background-color: #0b1529;
+  color: #f1f5f9;
+}
+
+/* Unified Course Card: Inset Mode Tray (Plan D) & Translucent Content-Type Pills */
+.course-mode-tray {
+  background-color: #f5f7fc;
+  border-color: rgba(15, 23, 42, 0.06);
+}
+.app-shell-dark .course-mode-tray {
+  background-color: #091224;
+  border-color: rgba(255, 255, 255, 0.06);
+}
+.app-shell-dark .content-type-article {
+  background-color: rgba(99, 102, 241, 0.18);
+  color: #818cf8;
+}
+.app-shell-dark .content-type-sentence {
+  background-color: rgba(59, 130, 246, 0.18);
+  color: #60a5fa;
+}
+.app-shell-dark .content-type-word {
+  background-color: rgba(139, 92, 246, 0.18);
+  color: #a78bfa;
+}
+
+/* SVG Trend Chart Gridlines & Hover Rings */
+.app-shell-dark svg line[stroke="#e2e8f0"] {
+  stroke: rgba(148, 163, 184, 0.16);
+}
+.app-shell-dark svg circle[fill="#ffffff"] {
+  fill: #0d172c;
+}
+.app-shell-dark .bg-slate-900\/90 {
+  background-color: rgba(6, 13, 28, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .practice-dark-stage {
@@ -218,6 +705,21 @@ body {
   border: 1px solid rgba(148, 163, 184, 0.26);
   vertical-align: top;
   text-align: left;
+}
+.prepedu-article.prepedu-light h2,
+.prepedu-article.prepedu-light h3,
+.prepedu-article.prepedu-light h4,
+.prepedu-article.prepedu-light strong {
+  color: #0f172a;
+}
+.prepedu-article.prepedu-light p,
+.prepedu-article.prepedu-light li,
+.prepedu-article.prepedu-light td {
+  color: #1e293b;
+}
+.prepedu-article.prepedu-light figcaption {
+  color: #475569;
+  opacity: 1;
 }
 .prepedu-article.prepedu-light th {
   background-color: #f1f5f9;

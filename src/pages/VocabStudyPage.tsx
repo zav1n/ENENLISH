@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CalendarDays,
@@ -17,6 +17,7 @@ import { VocabPlanModal, type VocabPlanModalTarget } from '../components/VocabPl
 import { VocabRecordView } from '../components/VocabRecordView';
 import { WordbookCover } from '../components/WordbookCover';
 import { api } from '../lib/api';
+import { formatDateKey, getDaysInMonth, getTodayDateKey } from '../lib/date';
 import type {
   AppSettingsData,
   VocabDashboardData,
@@ -46,10 +47,6 @@ const PLAN_BANNER_GRADIENTS: Record<string, string> = {
   orange: 'from-[#f97316] via-[#ea580c] to-[#e11d48]',
 };
 
-function formatDateKey(y: number, m: number, d: number): string {
-  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-
 export const VocabStudyPage: React.FC<VocabStudyPageProps> = ({
   onStartPlanSession,
   onDataChanged,
@@ -58,27 +55,46 @@ export const VocabStudyPage: React.FC<VocabStudyPageProps> = ({
   const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<WordbookCatalogItem[]>([]);
   const [dashboard, setDashboard] = useState<VocabDashboardData | null>(null);
-  const [activeCategory, setActiveCategory] = useState<string>('四六级');
+  const [savedVocabCount, setSavedVocabCount] = useState(0);
+  const [activeCategory, setActiveCategory] = useState<string>('核心口语词表');
 
   const [modalTarget, setModalTarget] = useState<VocabPlanModalTarget | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
-  // Calendar month state
+  // Calendar month state (0-based monthIndex0 consistent with src/lib/date.ts)
   const now = new Date();
   const [calYear, setCalYear] = useState(now.getFullYear());
-  const [calMonth, setCalMonth] = useState(now.getMonth() + 1);
+  const [calMonth0, setCalMonth0] = useState(now.getMonth());
 
   const showSuccessToast = (msg: string) => {
     setToastMsg(msg);
-    window.setTimeout(() => setToastMsg(null), 2400);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMsg(null);
+      toastTimerRef.current = null;
+    }, 2400);
   };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [cat, dash] = await Promise.all([api.getWordbookCatalog(), api.getVocabDashboard()]);
+      const [cat, dash, savedRes] = await Promise.all([
+        api.getWordbookCatalog(),
+        api.getVocabDashboard(),
+        api.getVocab('my-vocab').catch(() => ({ items: [] })),
+      ]);
       setCatalog(cat);
       setDashboard(dash);
+      setSavedVocabCount(savedRes.items.length);
     } finally {
       setLoading(false);
     }
@@ -88,10 +104,38 @@ export const VocabStudyPage: React.FC<VocabStudyPageProps> = ({
     void loadData();
   }, [loadData]);
 
-  // Wordbook camp displays strictly the 3 requested categories (四六级 / 日常高频 3000 / 地道口语短语)
-  const fullCatalog = catalog;
+  // Reset scroll container to top whenever switching between vocab hall and records view
+  useEffect(() => {
+    const mainEl = document.querySelector('main');
+    if (mainEl) mainEl.scrollTop = 0;
+    if (typeof window !== 'undefined' && window.scrollY !== 0) {
+      window.scrollTo(0, 0);
+    }
+  }, [subView]);
 
-  const categories = useMemo(() => ['四六级', '日常高频 3000', '地道口语短语'], []);
+  // Include user's personal saved wordbook (`my-vocab`) whenever saved words exist or plan exists!
+  const fullCatalog = useMemo(() => {
+    const hasMyVocabPlan = (dashboard?.plans || []).some((p) => p.bookId === 'my-vocab');
+    if (savedVocabCount === 0 && !hasMyVocabPlan) return catalog;
+    const myVocabBook: WordbookCatalogItem = {
+      id: 'my-vocab',
+      title: '我的收藏生词本',
+      shortLabel: 'MY VOCAB',
+      subLabel: '生词精选',
+      category: '我的生词本',
+      coverTheme: 'amber',
+      wordCount: Math.max(1, savedVocabCount),
+      description: '你在句子练习、语法查词与错题本中手动收藏的专属生词集合，支持一键跟打与听写巩固。',
+      file: '',
+    };
+    return [myVocabBook, ...catalog];
+  }, [catalog, savedVocabCount, dashboard?.plans]);
+
+  const categories = useMemo(() => {
+    const base = ['核心口语词表', '日常高频 3000', '四六级'];
+    const hasMyVocab = fullCatalog.some((b) => b.id === 'my-vocab');
+    return hasMyVocab ? ['我的生词本', ...base] : base;
+  }, [fullCatalog]);
 
   const filteredBooks = useMemo(
     () => fullCatalog.filter((b) => b.category === activeCategory),
@@ -122,35 +166,35 @@ export const VocabStudyPage: React.FC<VocabStudyPageProps> = ({
   }, [dashboard?.calendarLogs]);
 
   const calendarCells = useMemo(() => {
-    const firstDow = new Date(calYear, calMonth - 1, 1).getDay();
-    const totalDays = new Date(calYear, calMonth, 0).getDate();
+    const firstDow = new Date(calYear, calMonth0, 1).getDay();
+    const totalDays = getDaysInMonth(calYear, calMonth0);
     const cells: Array<{ day: number | null; key: string }> = [];
     for (let i = 0; i < firstDow; i++) {
       cells.push({ day: null, key: `pad-${i}` });
     }
     for (let d = 1; d <= totalDays; d++) {
-      cells.push({ day: d, key: formatDateKey(calYear, calMonth, d) });
+      cells.push({ day: d, key: formatDateKey(calYear, calMonth0, d) });
     }
     return cells;
-  }, [calYear, calMonth]);
+  }, [calYear, calMonth0]);
 
-  const todayKey = formatDateKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  const todayKey = getTodayDateKey();
 
   const handlePrevMonth = () => {
-    if (calMonth === 1) {
+    if (calMonth0 === 0) {
       setCalYear((y) => y - 1);
-      setCalMonth(12);
+      setCalMonth0(11);
     } else {
-      setCalMonth((m) => m - 1);
+      setCalMonth0((m) => m - 1);
     }
   };
 
   const handleNextMonth = () => {
-    if (calMonth === 12) {
+    if (calMonth0 === 11) {
       setCalYear((y) => y + 1);
-      setCalMonth(1);
+      setCalMonth0(0);
     } else {
-      setCalMonth((m) => m + 1);
+      setCalMonth0((m) => m + 1);
     }
   };
 
@@ -165,6 +209,7 @@ export const VocabStudyPage: React.FC<VocabStudyPageProps> = ({
         shortLabel: book.shortLabel,
         subLabel: book.subLabel,
         category: book.category,
+        description: book.description,
         coverTheme: book.coverTheme,
         totalWords: book.wordCount,
         learnedWords: existingPlan.learnedCount,
@@ -178,6 +223,7 @@ export const VocabStudyPage: React.FC<VocabStudyPageProps> = ({
         shortLabel: book.shortLabel,
         subLabel: book.subLabel,
         category: book.category,
+        description: book.description,
         coverTheme: book.coverTheme,
         totalWords: book.wordCount,
         initialDailyGoal: 15,
@@ -195,6 +241,7 @@ export const VocabStudyPage: React.FC<VocabStudyPageProps> = ({
       shortLabel: meta?.shortLabel || 'VOCAB',
       subLabel: meta?.subLabel || plan.category,
       category: plan.category,
+      description: meta?.description,
       coverTheme: plan.coverTheme || meta?.coverTheme || 'blue',
       totalWords: plan.totalWords,
       learnedWords: plan.learnedCount,
@@ -347,7 +394,7 @@ export const VocabStudyPage: React.FC<VocabStudyPageProps> = ({
                     <ChevronLeft className="h-3.5 w-3.5" />
                   </button>
                   <span className="min-w-[88px] text-center text-xs font-extrabold text-slate-700 tabular-nums">
-                    {calYear}年{calMonth}月
+                    {calYear}年{calMonth0 + 1}月
                   </span>
                   <button
                     type="button"
@@ -438,16 +485,18 @@ export const VocabStudyPage: React.FC<VocabStudyPageProps> = ({
                             size="sm"
                           />
                           <div className="min-w-0">
-                            <h3 className="truncate text-base font-extrabold">{plan.bookTitle}</h3>
+                            <h3 className="line-clamp-2 text-base font-extrabold leading-snug">
+                              {plan.bookTitle}
+                            </h3>
                             <p className="mt-0.5 text-xs text-white/80">
                               预计 {plan.estimatedFinishDate} 完成
                             </p>
                           </div>
                         </div>
 
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/18 px-3 py-1 text-[11px] font-extrabold backdrop-blur-xs">
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/18 px-3 py-1 text-[11px] font-extrabold backdrop-blur-xs whitespace-nowrap">
                           <Flame className="h-3 w-3 fill-amber-300 text-amber-300" />
-                          {Math.max(1, plan.studyDays)} DAYS
+                          {Math.max(1, plan.studyDays)} 天
                         </span>
                       </div>
                     </div>
@@ -596,8 +645,8 @@ export const VocabStudyPage: React.FC<VocabStudyPageProps> = ({
                 />
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="truncate text-sm font-extrabold text-slate-900 group-hover:text-blue-600 transition">
+                  <div className="flex items-start gap-2">
+                    <h3 className="line-clamp-2 text-sm font-extrabold text-slate-900 group-hover:text-blue-600 transition leading-snug">
                       {book.title}
                     </h3>
                     {activePlan && (
@@ -611,7 +660,9 @@ export const VocabStudyPage: React.FC<VocabStudyPageProps> = ({
                     <span className="text-slate-300">·</span>
                     <span>{book.category}</span>
                   </div>
-                  <p className="mt-1 line-clamp-1 text-[11px] text-slate-400">{book.description}</p>
+                  <p title={book.description} className="mt-1 line-clamp-1 text-[11px] text-slate-400">
+                    {book.description}
+                  </p>
                 </div>
 
                 {/* Right Circular + / Check Button */}
